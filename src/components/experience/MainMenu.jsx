@@ -83,18 +83,22 @@ export default function MainMenu() {
           playsInline
           preload="auto"
           aria-hidden="true"
-          className="absolute inset-0 h-full w-full object-cover opacity-60"
+          className="absolute inset-0 h-full w-full object-cover opacity-[0.85]"
         >
           <source src={MENU_VIDEO} type="video/mp4" />
         </video>
 
-        <div className="absolute inset-0 bg-[#030817]/65" />
+        {/* Softer dark overlay */}
+        <div className="absolute inset-0 bg-[#030817]/35" />
 
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_45%,rgba(0,105,255,0.25),transparent_55%),radial-gradient(ellipse_at_10%_90%,rgba(0,190,255,0.13),transparent_45%)]" />
+        {/* Blue and cyan atmosphere */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_45%,rgba(0,105,255,0.24),transparent_55%),radial-gradient(ellipse_at_10%_90%,rgba(0,190,255,0.12),transparent_45%)]" />
 
-        <div className="absolute inset-0 bg-gradient-to-r from-[#030817]/90 via-[#030817]/55 to-[#030817]/30" />
+        {/* Reduced left-side darkening for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#030817]/65 via-[#030817]/25 to-[#030817]/10" />
 
-        <div className="absolute inset-0 bg-gradient-to-t from-[#030817] via-transparent to-[#030817]/50" />
+        {/* Softer top and bottom shading */}
+        <div className="absolute inset-0 bg-gradient-to-t from-[#030817]/75 via-transparent to-[#030817]/25" />
       </div>
 
       {/* ATMOSPHERE */}
@@ -120,7 +124,7 @@ export default function MainMenu() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.035] [background-image:url('data:image/svg+xml,%3Csvg viewBox=%270 0 180 180%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.9%27 numOctaves=%273%27 stitchTiles=%27stitch%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27 opacity=%270.5%27/%3E%3C/svg%3E')]"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.035] [background-image:url('data:image/svg+xml,%3Csvg viewBox=%270 0 180 180%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.9%27 numOctaves%273%27 stitchTiles=%27stitch%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27 opacity=%270.5%27/%3E%3C/svg%3E')]"
       />
 
       {/* HEADER */}
@@ -135,7 +139,6 @@ export default function MainMenu() {
             <p className="truncate text-[10px] font-black tracking-[0.2em] text-white sm:text-sm sm:tracking-[0.28em]">
               ELJAY STUDIO
             </p>
-
             <p className="mt-1 hidden text-[9px] tracking-[0.2em] text-blue-100/50 sm:block">
               INTERACTIVE PORTFOLIO SYSTEM
             </p>
@@ -191,7 +194,7 @@ export default function MainMenu() {
           xl:gap-24
         "
       >
-        {/* HERO — FIRST ON MOBILE, RIGHT ON DESKTOP */}
+        {/* HERO */}
         <div className="order-1 flex min-w-0 flex-col justify-center lg:order-2">
           <div className="flex items-center gap-3 font-mono text-[8px] tracking-[0.22em] text-cyan-200 sm:text-[10px] sm:tracking-[0.3em]">
             <span className="h-px w-7 shrink-0 bg-cyan-300 shadow-[0_0_10px_#67DFFF] sm:w-9" />
@@ -242,21 +245,19 @@ export default function MainMenu() {
           </div>
         </div>
 
-        {/* NAVIGATION — SECOND ON MOBILE, LEFT ON DESKTOP */}
+        {/* NAVIGATION */}
         <nav
           aria-label="Portfolio sections"
           className="order-2 flex min-w-0 flex-col lg:order-1"
         >
           <div className="mb-4 flex items-center gap-3 sm:mb-5 sm:gap-4">
             <span className="h-px w-7 bg-cyan-300 shadow-[0_0_12px_#67DFFF] sm:w-8" />
-
             <span className="font-mono text-[8px] tracking-[0.22em] text-cyan-100/60 sm:text-[9px] sm:tracking-[0.3em]">
               SELECT YOUR DESTINATION
             </span>
           </div>
 
           <div className="relative">
-            {/* Desktop-only angled menu decoration */}
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -left-5 top-0 hidden h-full w-[65%] -skew-x-[16deg] border-l border-cyan-300/10 bg-gradient-to-r from-blue-500/[0.07] to-transparent lg:block"
@@ -303,17 +304,13 @@ export default function MainMenu() {
           <kbd className="border border-blue-200/20 bg-blue-950/30 px-2 py-1 text-blue-100">
             ↑
           </kbd>
-
           <kbd className="border border-blue-200/20 bg-blue-950/30 px-2 py-1 text-blue-100">
             ↓
           </kbd>
-
           <span className="mr-2">NAVIGATE</span>
-
           <kbd className="border border-blue-200/20 bg-blue-950/30 px-2 py-1 text-blue-100">
             ENTER
           </kbd>
-
           <span>SELECT</span>
         </div>
 
