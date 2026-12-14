@@ -1,0 +1,650 @@
+import { useEffect, useMemo, useState } from "react";
+import {
+  FolderKanban,
+  Code2,
+  Award,
+  BriefcaseBusiness,
+  GraduationCap,
+  MessageSquare,
+  Images,
+  TrendingUp,
+  RefreshCw,
+  LoaderCircle,
+  BarChart3,
+  FileText,
+  CheckCircle2,
+  Clock,
+  Inbox,
+} from "lucide-react";
+import { supabase } from "../../services/supabase";
+
+const MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
+
+function StatCard({ label, value, icon: Icon, description }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#111113] p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-zinc-400">{label}</p>
+        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2">
+          <Icon size={18} className="text-zinc-300" />
+        </div>
+      </div>
+
+      <p className="mt-4 text-3xl font-semibold text-white">{value}</p>
+      <p className="mt-1 text-xs text-zinc-500">{description}</p>
+    </div>
+  );
+}
+
+function SectionCard({ title, description, children, action }) {
+  return (
+    <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#111113]">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-white/10 px-5 py-4">
+        <div>
+          <h2 className="font-semibold text-white">{title}</h2>
+          <p className="mt-1 text-xs text-zinc-500">{description}</p>
+        </div>
+        {action}
+      </div>
+      <div className="p-5">{children}</div>
+    </section>
+  );
+}
+
+function EmptyState({ message }) {
+  return (
+    <div className="flex min-h-[180px] flex-col items-center justify-center text-center">
+      <BarChart3 size={28} className="mb-3 text-zinc-600" />
+      <p className="text-sm text-zinc-400">{message}</p>
+    </div>
+  );
+}
+
+function BarChart({ data }) {
+  const max = Math.max(...data.map((item) => item.value), 1);
+
+  return (
+    <div className="space-y-4">
+      <div className="flex h-52 items-end gap-2 sm:gap-4">
+        {data.map((item) => (
+          <div
+            key={item.label}
+            className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2"
+          >
+            <span className="text-xs tabular-nums text-zinc-400">
+              {item.value}
+            </span>
+
+            <div className="flex h-full w-full items-end justify-center">
+              <div
+                title={`${item.value} messages`}
+                className="w-full max-w-10 rounded-t-md bg-white/80 transition-all hover:bg-white"
+                style={{
+                  height: `${Math.max(
+                    (item.value / max) * 100,
+                    item.value > 0 ? 4 : 0
+                  )}%`,
+                }}
+              />
+            </div>
+
+            <span className="text-[10px] text-zinc-500 sm:text-xs">
+              {item.label}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function DistributionBar({ items }) {
+  const total = items.reduce((sum, item) => sum + item.value, 0);
+
+  if (total === 0) {
+    return <EmptyState message="No content records available yet." />;
+  }
+
+  return (
+    <div className="space-y-5">
+      <div className="flex h-3 overflow-hidden rounded-full bg-white/5">
+        {items.map(
+          (item) =>
+            item.value > 0 && (
+              <div
+                key={item.label}
+                title={`${item.label}: ${item.value}`}
+                style={{ width: `${(item.value / total) * 100}%` }}
+                className={item.color}
+              />
+            )
+        )}
+      </div>
+
+      <div className="space-y-3">
+        {items.map((item) => (
+          <div
+            key={item.label}
+            className="flex items-center justify-between gap-3"
+          >
+            <div className="flex items-center gap-2">
+              <span className={`h-2.5 w-2.5 rounded-sm ${item.color}`} />
+              <span className="text-sm text-zinc-400">{item.label}</span>
+            </div>
+
+            <span className="text-sm font-medium tabular-nums text-white">
+              {item.value}
+            </span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function formatDate(date) {
+  if (!date) return "Unknown date";
+
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+export default function AnalyticsPage() {
+  const [data, setData] = useState({
+    projects: [],
+    skills: [],
+    certificates: [],
+    experiences: [],
+    education: [],
+    messages: [],
+    media: [],
+  });
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    fetchAnalytics();
+  }, []);
+
+  async function fetchAnalytics() {
+    setLoading(true);
+    setError("");
+
+    const tables = [
+      ["projects", "projects"],
+      ["skills", "skills"],
+      ["certificates", "certificates"],
+      ["experiences", "experiences"],
+      ["education", "education"],
+      ["messages", "messages"],
+      ["media_assets", "media"],
+    ];
+
+    const results = await Promise.all(
+      tables.map(async ([table, key]) => {
+        const { data: records, error: queryError } = await supabase
+          .from(table)
+          .select("*");
+
+        return {
+          key,
+          records: records || [],
+          error: queryError,
+        };
+      })
+    );
+
+    const failed = results.filter((result) => result.error);
+
+    if (failed.length > 0) {
+      setError(
+        `Unable to load: ${failed.map((item) => item.key).join(", ")}. ${
+          failed[0].error.message
+        }`
+      );
+    }
+
+    const nextData = { ...data };
+
+    results.forEach(({ key, records }) => {
+      nextData[key] = records;
+    });
+
+    setData(nextData);
+    setLoading(false);
+  }
+
+  const stats = useMemo(() => {
+    const publishedProjects = data.projects.filter(
+      (item) => item.status === "published"
+    ).length;
+
+    const publishedCertificates = data.certificates.filter(
+      (item) => item.status === "published"
+    ).length;
+
+    const publishedExperiences = data.experiences.filter(
+      (item) => item.status === "published"
+    ).length;
+
+    const publishedEducation = data.education.filter(
+      (item) => item.status === "published"
+    ).length;
+
+    const unreadMessages = data.messages.filter(
+      (item) => item.status === "unread"
+    ).length;
+
+    const repliedMessages = data.messages.filter(
+      (item) => item.status === "replied"
+    ).length;
+
+    const publishedContent =
+      publishedProjects +
+      publishedCertificates +
+      publishedExperiences +
+      publishedEducation;
+
+    const totalContent =
+      data.projects.length +
+      data.certificates.length +
+      data.experiences.length +
+      data.education.length;
+
+    return {
+      publishedProjects,
+      publishedCertificates,
+      publishedExperiences,
+      publishedEducation,
+      unreadMessages,
+      repliedMessages,
+      publishedContent,
+      totalContent,
+      draftContent: Math.max(totalContent - publishedContent, 0),
+    };
+  }, [data]);
+
+  const messageTrends = useMemo(() => {
+    const now = new Date();
+
+    const months = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date(now.getFullYear(), now.getMonth() - (5 - index), 1);
+
+      return {
+        year: date.getFullYear(),
+        month: date.getMonth(),
+        label: MONTHS[date.getMonth()],
+        value: 0,
+      };
+    });
+
+    data.messages.forEach((message) => {
+      if (!message.created_at) return;
+
+      const date = new Date(message.created_at);
+
+      const month = months.find(
+        (item) =>
+          item.year === date.getFullYear() && item.month === date.getMonth()
+      );
+
+      if (month) month.value += 1;
+    });
+
+    return months;
+  }, [data.messages]);
+
+  const contentDistribution = [
+    {
+      label: "Projects",
+      value: data.projects.length,
+      color: "bg-blue-400",
+    },
+    {
+      label: "Skills",
+      value: data.skills.length,
+      color: "bg-violet-400",
+    },
+    {
+      label: "Experience",
+      value: data.experiences.length,
+      color: "bg-emerald-400",
+    },
+    {
+      label: "Education",
+      value: data.education.length,
+      color: "bg-amber-400",
+    },
+    {
+      label: "Certificates",
+      value: data.certificates.length,
+      color: "bg-pink-400",
+    },
+  ];
+
+  const recentMessages = useMemo(() => {
+    return [...data.messages]
+      .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0))
+      .slice(0, 5);
+  }, [data.messages]);
+
+  const publishedPercentage =
+    stats.totalContent > 0
+      ? Math.round((stats.publishedContent / stats.totalContent) * 100)
+      : 0;
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[400px] items-center justify-center gap-3 text-sm text-zinc-400">
+        <LoaderCircle size={20} className="animate-spin" />
+        Loading analytics...
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-7 text-white">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+            Workspace / Insights
+          </p>
+
+          <h1 className="text-2xl font-semibold tracking-tight">Analytics</h1>
+
+          <p className="mt-1 text-sm text-zinc-400">
+            Monitor your portfolio content and incoming inquiries.
+          </p>
+        </div>
+
+        <button
+          onClick={fetchAnalytics}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5"
+        >
+          <RefreshCw size={16} />
+          Refresh Data
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {error}
+          <p className="mt-1 text-xs text-red-300/70">
+            Some analytics may be incomplete. Check your table permissions and
+            schema.
+          </p>
+        </div>
+      )}
+
+      {/* Main Stats */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Total Projects"
+          value={data.projects.length}
+          icon={FolderKanban}
+          description={`${stats.publishedProjects} published`}
+        />
+
+        <StatCard
+          label="Total Skills"
+          value={data.skills.length}
+          icon={Code2}
+          description="Skills in your library"
+        />
+
+        <StatCard
+          label="Certificates"
+          value={data.certificates.length}
+          icon={Award}
+          description={`${stats.publishedCertificates} published`}
+        />
+
+        <StatCard
+          label="Total Messages"
+          value={data.messages.length}
+          icon={MessageSquare}
+          description={`${stats.unreadMessages} unread inquiries`}
+        />
+      </div>
+
+      {/* Secondary Stats */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Experiences"
+          value={data.experiences.length}
+          icon={BriefcaseBusiness}
+          description={`${stats.publishedExperiences} published`}
+        />
+
+        <StatCard
+          label="Education"
+          value={data.education.length}
+          icon={GraduationCap}
+          description={`${stats.publishedEducation} published`}
+        />
+
+        <StatCard
+          label="Media Assets"
+          value={data.media.length}
+          icon={Images}
+          description="Files in media library records"
+        />
+
+        <StatCard
+          label="Replied Messages"
+          value={stats.repliedMessages}
+          icon={CheckCircle2}
+          description="Marked as replied"
+        />
+      </div>
+
+      {/* Charts */}
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SectionCard
+          title="Message Activity"
+          description="Incoming messages over the last six calendar months."
+        >
+          <BarChart data={messageTrends} />
+          <p className="mt-4 text-xs text-zinc-500">
+            Based on message creation timestamps in Supabase.
+          </p>
+        </SectionCard>
+
+        <SectionCard
+          title="Content Distribution"
+          description="Number of records across your portfolio sections."
+        >
+          <DistributionBar items={contentDistribution} />
+        </SectionCard>
+      </div>
+
+      {/* Publishing Overview */}
+      <div className="grid gap-5 xl:grid-cols-2">
+        <SectionCard
+          title="Publishing Overview"
+          description="Published content compared with all content records."
+        >
+          <div className="flex items-end justify-between gap-4">
+            <div>
+              <p className="text-4xl font-semibold text-white">
+                {publishedPercentage}%
+              </p>
+              <p className="mt-1 text-sm text-zinc-500">
+                Overall published content
+              </p>
+            </div>
+
+            <div className="text-right">
+              <p className="text-sm text-zinc-300">
+                {stats.publishedContent} / {stats.totalContent}
+              </p>
+              <p className="text-xs text-zinc-500">Published records</p>
+            </div>
+          </div>
+
+          <div className="mt-6 h-3 overflow-hidden rounded-full bg-white/5">
+            <div
+              className="h-full rounded-full bg-emerald-400 transition-all"
+              style={{ width: `${publishedPercentage}%` }}
+            />
+          </div>
+
+          <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+              <div className="flex items-center gap-2 text-emerald-400">
+                <CheckCircle2 size={16} />
+                <span className="text-xs">Published</span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold">
+                {stats.publishedContent}
+              </p>
+            </div>
+
+            <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+              <div className="flex items-center gap-2 text-amber-400">
+                <Clock size={16} />
+                <span className="text-xs">Not Published</span>
+              </div>
+              <p className="mt-2 text-2xl font-semibold">
+                {stats.draftContent}
+              </p>
+            </div>
+          </div>
+        </SectionCard>
+
+        <SectionCard
+          title="Message Overview"
+          description="Current status of received portfolio inquiries."
+        >
+          <div className="space-y-5">
+            {[
+              {
+                label: "Unread",
+                value: stats.unreadMessages,
+                color: "bg-blue-400",
+              },
+              {
+                label: "Replied",
+                value: stats.repliedMessages,
+                color: "bg-emerald-400",
+              },
+              {
+                label: "Archived",
+                value: data.messages.filter(
+                  (item) => item.status === "archived"
+                ).length,
+                color: "bg-amber-400",
+              },
+              {
+                label: "Read",
+                value: data.messages.filter((item) => item.status === "read")
+                  .length,
+                color: "bg-zinc-400",
+              },
+            ].map((item) => (
+              <div key={item.label}>
+                <div className="mb-2 flex items-center justify-between">
+                  <span className="text-sm text-zinc-400">{item.label}</span>
+                  <span className="text-sm font-medium text-white">
+                    {item.value}
+                  </span>
+                </div>
+
+                <div className="h-2 overflow-hidden rounded-full bg-white/5">
+                  <div
+                    className={`h-full rounded-full ${item.color}`}
+                    style={{
+                      width: `${
+                        data.messages.length > 0
+                          ? (item.value / data.messages.length) * 100
+                          : 0
+                      }%`,
+                    }}
+                  />
+                </div>
+              </div>
+            ))}
+          </div>
+        </SectionCard>
+      </div>
+
+      {/* Recent Messages */}
+      <SectionCard
+        title="Recent Messages"
+        description="The latest inquiries received through your portfolio."
+      >
+        {recentMessages.length === 0 ? (
+          <EmptyState message="No messages received yet." />
+        ) : (
+          <div className="divide-y divide-white/5">
+            {recentMessages.map((message) => (
+              <div
+                key={message.id}
+                className="flex flex-col justify-between gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center"
+              >
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+                    <Inbox size={17} className="text-zinc-400" />
+                  </div>
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-medium text-white">
+                      {message.sender_name || "Unknown sender"}
+                    </p>
+                    <p className="truncate text-xs text-zinc-500">
+                      {message.subject || "(No subject)"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3 pl-13 sm:pl-0">
+                  <span className="text-xs text-zinc-500">
+                    {formatDate(message.created_at)}
+                  </span>
+
+                  <span
+                    className={`rounded-full px-2.5 py-1 text-xs capitalize ${
+                      message.status === "unread"
+                        ? "bg-blue-500/10 text-blue-400"
+                        : message.status === "replied"
+                        ? "bg-emerald-500/10 text-emerald-400"
+                        : message.status === "archived"
+                        ? "bg-amber-500/10 text-amber-400"
+                        : "bg-zinc-500/10 text-zinc-400"
+                    }`}
+                  >
+                    {message.status || "read"}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </SectionCard>
+
+      {/* Footer */}
+      <div className="flex flex-col justify-between gap-2 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row">
+        <p>ELJAY STUDIO · Analytics</p>
+        <p>Data is retrieved directly from your Supabase database.</p>
+      </div>
+    </div>
+  );
+}
