@@ -1,0 +1,284 @@
+.cinematic-intro__background {
+  background: #030817;
+  perspective: 1000px;
+}
+
+.cinematic-intro__image {
+  position: absolute;
+  inset: -3%;
+  background-image: url("/images/cinematic-intro-bg.jpg");
+  background-position: center;
+  background-size: cover;
+  transform: scale(1.04);
+  animation: intro-background-drift 32s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.cinematic-intro__moon-glow {
+  position: absolute;
+  width: min(48vw, 680px);
+  aspect-ratio: 1;
+  top: -22%;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: 9999px;
+  background: radial-gradient(
+    circle,
+    rgba(76, 190, 255, 0.2) 0%,
+    rgba(24, 112, 255, 0.1) 36%,
+    transparent 70%
+  );
+  filter: blur(18px);
+  animation: intro-moon-pulse 8s ease-in-out infinite alternate;
+}
+
+.cinematic-intro__light-beam {
+  position: absolute;
+  top: -30%;
+  width: 18%;
+  height: 160%;
+  opacity: 0;
+  transform: rotate(24deg);
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(66, 173, 255, 0.1),
+    transparent
+  );
+  filter: blur(12px);
+  animation: intro-beam-sweep 13s ease-in-out infinite;
+}
+
+.cinematic-intro__light-beam--one {
+  left: 12%;
+}
+.cinematic-intro__light-beam--two {
+  right: 13%;
+  animation-delay: -6.5s;
+}
+
+.cinematic-intro__cloud {
+  position: absolute;
+  width: 65vw;
+  height: 20vh;
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse,
+    rgba(43, 121, 210, 0.12),
+    transparent 68%
+  );
+  filter: blur(28px);
+  opacity: 0.65;
+  animation: intro-cloud-drift 42s ease-in-out infinite alternate;
+}
+
+.cinematic-intro__cloud--one {
+  left: -18%;
+  top: 17%;
+}
+.cinematic-intro__cloud--two {
+  right: -25%;
+  top: 39%;
+  animation-duration: 53s;
+  animation-direction: alternate-reverse;
+}
+
+.cinematic-intro__horizon-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 12%;
+  height: 24%;
+  background: linear-gradient(
+    180deg,
+    transparent,
+    rgba(0, 105, 255, 0.12),
+    transparent
+  );
+  filter: blur(24px);
+  animation: intro-horizon-pulse 7s ease-in-out infinite alternate;
+}
+
+.cinematic-intro__particles {
+  position: absolute;
+  inset: 0;
+  opacity: 0.35;
+  background-image: radial-gradient(
+      2px 2px at 12% 28%,
+      rgba(132, 221, 255, 0.9) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 28% 72%,
+      rgba(132, 221, 255, 0.8) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      2px 2px at 76% 24%,
+      rgba(132, 221, 255, 0.8) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 88% 62%,
+      rgba(132, 221, 255, 0.9) 50%,
+      transparent 100%
+    ),
+    radial-gradient(
+      1px 1px at 56% 82%,
+      rgba(132, 221, 255, 0.7) 50%,
+      transparent 100%
+    );
+  background-size: 390px 310px, 470px 390px, 520px 430px, 360px 340px,
+    610px 480px;
+  animation: intro-particle-float 24s linear infinite;
+}
+
+.cinematic-intro__scanlines {
+  position: absolute;
+  inset: 0;
+  opacity: 0.08;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 3px,
+    rgba(155, 210, 255, 0.12) 4px,
+    transparent 5px
+  );
+  mix-blend-mode: screen;
+}
+
+.cinematic-intro__vignette {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+      180deg,
+      rgba(1, 5, 18, 0.35),
+      transparent 24%,
+      transparent 72%,
+      rgba(1, 5, 18, 0.66)
+    ),
+    radial-gradient(
+      ellipse at center,
+      transparent 28%,
+      rgba(1, 5, 18, 0.62) 100%
+    );
+}
+
+.intro-title-glow {
+  text-shadow: 0 0 22px rgba(120, 205, 255, 0.24),
+    0 0 65px rgba(24, 125, 255, 0.16);
+}
+
+.intro-underline {
+  animation: intro-underline-reveal 1.4s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1)
+    both;
+}
+
+@keyframes intro-background-drift {
+  from {
+    transform: scale(1.04) translate3d(-0.5%, 0, 0);
+  }
+  to {
+    transform: scale(1.12) translate3d(0.5%, -1%, 0);
+  }
+}
+
+@keyframes intro-moon-pulse {
+  from {
+    opacity: 0.55;
+    scale: 0.94;
+  }
+  to {
+    opacity: 1;
+    scale: 1.08;
+  }
+}
+
+@keyframes intro-beam-sweep {
+  0%,
+  18% {
+    opacity: 0;
+    translate: -40% 0;
+  }
+  38% {
+    opacity: 0.75;
+  }
+  68% {
+    opacity: 0.18;
+    translate: 70% 0;
+  }
+  100% {
+    opacity: 0;
+    translate: 110% 0;
+  }
+}
+
+@keyframes intro-cloud-drift {
+  from {
+    transform: translate3d(-3%, 0, 0) scale(0.96);
+  }
+  to {
+    transform: translate3d(7%, 5%, 0) scale(1.08);
+  }
+}
+
+@keyframes intro-horizon-pulse {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 0.85;
+  }
+}
+
+@keyframes intro-particle-float {
+  from {
+    background-position: 0 0, 0 0, 0 0, 0 0, 0 0;
+  }
+  to {
+    background-position: 0 -240px, 0 -180px, 0 -300px, 0 -210px, 0 -260px;
+  }
+}
+
+@keyframes intro-underline-reveal {
+  from {
+    transform: scaleX(0);
+    opacity: 0.3;
+  }
+  to {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@media (max-width: 640px) {
+  .cinematic-intro__image {
+    background-position: 50% center;
+    animation-duration: 42s;
+  }
+
+  .cinematic-intro__moon-glow {
+    width: 85vw;
+    top: -8%;
+  }
+
+  .cinematic-intro__cloud {
+    width: 100vw;
+    opacity: 0.42;
+  }
+
+  .cinematic-intro__light-beam {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cinematic-intro__image,
+  .cinematic-intro__moon-glow,
+  .cinematic-intro__light-beam,
+  .cinematic-intro__cloud,
+  .cinematic-intro__horizon-glow,
+  .cinematic-intro__particles,
+  .intro-underline {
+    animation: none !important;
+  }
+}

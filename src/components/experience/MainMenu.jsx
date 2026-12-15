@@ -1,7 +1,8 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useExperience } from "../../contexts/ExperienceContext";
 import { playSfx } from "../../services/experienceAudio";
 import MenuItem from "./MenuItem";
+import AudioControls from "./AudioControls";
 
 const MENU_VIDEO = "/videos/menu-background.mp4";
 
@@ -13,9 +14,10 @@ export default function MainMenu() {
     returnToTitle,
     moveSelection,
     audioSettings,
-    updateAudioSettings,
     transitioning,
   } = useExperience();
+
+  const [audioPanelOpen, setAudioPanelOpen] = useState(false);
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -57,10 +59,6 @@ export default function MainMenu() {
 
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [moveSelection, openScreen, screens, selectedIndex, transitioning]);
-
-  const toggleMute = () => {
-    updateAudioSettings({ muted: !audioSettings.muted });
-  };
 
   return (
     <main
@@ -124,11 +122,11 @@ export default function MainMenu() {
 
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.035] [background-image:url('data:image/svg+xml,%3Csvg viewBox=%270 0 180 180%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.9%27 numOctaves%273%27 stitchTiles=%27stitch%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27 opacity=%270.5%27/%3E%3C/svg%3E')]"
+        className="pointer-events-none absolute inset-0 -z-10 opacity-[0.035] [background-image:url('data:image/svg+xml,%3Csvg viewBox=%270 0 180 180%27 xmlns=%27http://www.w3.org/2000/svg%27%3E%3Cfilter id=%27n%27%3E%3CfeTurbulence type=%27fractalNoise%27 baseFrequency=%270.9%27 numOctaves%273%27 stitchTiles%3D%27stitch%27/%3E%3C/filter%3E%3Crect width=%27100%25%27 height=%27100%25%27 filter=%27url(%23n)%27 opacity=%270.5%27/%3E%3C/svg%3E')]"
       />
 
       {/* HEADER */}
-      <header className="relative z-10 flex w-full shrink-0 items-center justify-between gap-3">
+      <header className="relative z-[100] flex w-full shrink-0 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2.5 sm:gap-4">
           <div className="relative grid size-9 shrink-0 place-items-center border border-cyan-200/50 bg-blue-500/10 text-lg font-black text-cyan-100 shadow-[0_0_25px_rgba(0,160,255,0.12)] sm:size-12 sm:text-xl">
             E.
@@ -165,20 +163,29 @@ export default function MainMenu() {
             <span className="hidden sm:inline">SCREEN</span>
           </button>
 
-          <button
-            type="button"
-            onClick={toggleMute}
-            aria-label={audioSettings.muted ? "Unmute audio" : "Mute audio"}
-            aria-pressed={audioSettings.muted}
-            className="group flex h-9 items-center gap-1.5 border border-blue-200/20 bg-[#07152C]/75 px-2.5 font-mono text-[8px] tracking-[0.1em] text-blue-100 backdrop-blur-md transition duration-300 hover:border-cyan-200/60 hover:bg-blue-500/15 hover:text-cyan-100 sm:h-10 sm:gap-2 sm:px-4 sm:text-[9px]"
-          >
-            <span className="hidden sm:inline">
-              {audioSettings.muted ? "SOUND OFF" : "SOUND ON"}
-            </span>
-            <span className="text-base transition-transform duration-300 group-hover:scale-110">
-              {audioSettings.muted ? "×" : "♪"}
-            </span>
-          </button>
+          {/* AUDIO SETTINGS */}
+          <div className="relative z-[100]">
+            <button
+              type="button"
+              onClick={() => setAudioPanelOpen((current) => !current)}
+              aria-label="Open audio settings"
+              aria-expanded={audioPanelOpen}
+              aria-pressed={audioSettings.muted}
+              className="group flex h-9 items-center gap-1.5 border border-blue-200/20 bg-[#07152C]/75 px-2.5 font-mono text-[8px] tracking-[0.1em] text-blue-100 backdrop-blur-md transition duration-300 hover:border-cyan-200/60 hover:bg-blue-500/15 hover:text-cyan-100 sm:h-10 sm:gap-2 sm:px-4 sm:text-[9px]"
+            >
+              <span className="hidden sm:inline">
+                {audioSettings.muted ? "SOUND OFF" : "SOUND ON"}
+              </span>
+
+              <span className="text-base transition-transform duration-300 group-hover:scale-110">
+                {audioSettings.muted ? "×" : "♪"}
+              </span>
+            </button>
+
+            {audioPanelOpen && (
+              <AudioControls onClose={() => setAudioPanelOpen(false)} />
+            )}
+          </div>
         </div>
       </header>
 

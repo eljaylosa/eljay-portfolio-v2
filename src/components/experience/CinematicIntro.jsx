@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { useExperience } from "../../contexts/ExperienceContext";
 import { playSfx } from "../../services/experienceAudio";
 
+const ENTRY_NOTICE_KEY = "eljay-entry-notice-acknowledged";
+
 export default function CinematicIntro() {
   const { enterExperience, audioSettings, updateAudioSettings } =
     useExperience();
@@ -21,8 +23,31 @@ export default function CinematicIntro() {
     return () => window.clearTimeout(timer);
   }, []);
 
+  const hasAcknowledgedNotice = () => {
+    try {
+      return localStorage.getItem(ENTRY_NOTICE_KEY) === "true";
+    } catch {
+      return false;
+    }
+  };
+
+  const saveNoticeAcknowledgment = () => {
+    try {
+      localStorage.setItem(ENTRY_NOTICE_KEY, "true");
+    } catch {
+      // Continue normally if browser storage is unavailable.
+    }
+  };
+
   const handleEnter = () => {
     if (enterLock.current || entering) return;
+
+    // Skip the reminder if the user has already acknowledged it.
+    if (hasAcknowledgedNotice()) {
+      handleContinue(false);
+      return;
+    }
+
     setShowNotice(true);
   };
 
@@ -32,6 +57,9 @@ export default function CinematicIntro() {
     enterLock.current = true;
     setEntering(true);
     setShowNotice(false);
+
+    // Remember the user's acknowledgment permanently in this browser.
+    saveNoticeAcknowledgment();
 
     if (enableAudio) {
       updateAudioSettings({ muted: false });
