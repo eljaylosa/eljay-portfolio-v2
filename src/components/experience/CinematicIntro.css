@@ -282,3 +282,29 @@
     animation: none !important;
   }
 }
+
+.intro-background-image {
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  transform: scale(1.08);
+  animation: cinematicBackgroundZoom 25s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+@keyframes cinematicBackgroundZoom {
+  from {
+    transform: scale(1.08) translate3d(0, 0, 0);
+  }
+
+  to {
+    transform: scale(1.2) translate3d(-1%, -1%, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-background-image {
+    animation: none;
+    transform: scale(1.05);
+  }
+}

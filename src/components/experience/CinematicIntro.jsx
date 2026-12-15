@@ -72,20 +72,38 @@ export default function CinematicIntro() {
   return (
     <main className="relative isolate flex min-h-screen min-h-[100svh] w-full items-center justify-center overflow-hidden bg-[#030817] text-white">
       {/* BACKGROUND */}
-      <div className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,rgba(0,105,255,0.19),transparent_60%)]" />
-        <div className="absolute inset-0 bg-gradient-to-b from-[#030817]/30 via-transparent to-[#030817]" />
+      <div className="pointer-events-none absolute inset-0 z-0 overflow-hidden">
+        {/* CINEMATIC BACKGROUND IMAGE */}
+        <div
+          className="intro-background-image absolute inset-0"
+          style={{
+            backgroundImage: "url('/images/cinematic-intro-bg.jpg')",
+          }}
+        />
 
+        {/* DARK CINEMATIC OVERLAY */}
+        <div className="absolute inset-0 bg-[#030817]/35" />
+
+        {/* BLUE ATMOSPHERE */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_50%_40%,rgba(0,105,255,0.25),transparent_65%)]" />
+
+        {/* LIGHTING */}
+        <div className="absolute inset-0 bg-gradient-to-b from-[#030817]/20 via-transparent to-[#030817]/90" />
+
+        {/* EXISTING EFFECTS */}
         <div className="intro-streak intro-streak-one" />
         <div className="intro-streak intro-streak-two" />
         <div className="intro-streak intro-streak-three" />
 
         <div className="intro-panel absolute -right-[20%] top-[-30%] h-[160%] w-[45%] -skew-x-[25deg] border-x border-blue-300/[0.10] bg-blue-500/[0.025]" />
+
         <div className="intro-panel intro-panel-delay absolute -left-[30%] top-[-30%] h-[160%] w-[30%] -skew-x-[25deg] border-x border-cyan-300/[0.08]" />
 
+        {/* GRID */}
         <div className="absolute inset-0 opacity-[0.045] [background-image:linear-gradient(rgba(120,180,255,0.4)_1px,transparent_1px),linear-gradient(90deg,rgba(120,180,255,0.4)_1px,transparent_1px)] [background-size:70px_70px]" />
 
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_25%,#030817_100%)]" />
+        {/* VIGNETTE */}
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_15%,#030817_100%)]" />
       </div>
 
       {/* CORNER DETAILS */}
