@@ -15,6 +15,40 @@ import {
   FolderOpen,
   AlertCircle,
   CheckCircle2,
+  Monitor,
+  PanelsTopLeft,
+  Globe,
+  Layout,
+  Server,
+  Database,
+  Network,
+  Cloud,
+  Palette,
+  Brush,
+  PenTool,
+  Cpu,
+  Zap,
+  Lightbulb,
+  Layers,
+  Terminal,
+  Braces,
+  FileCode,
+  Smartphone,
+  GitBranch,
+  Workflow,
+  Wrench,
+  Command,
+  Blocks,
+  Laptop,
+  ShieldCheck,
+  Bug,
+  Package,
+  FileJson,
+  Paintbrush,
+  Image,
+  Component,
+  Atom,
+  CodeXml,
 } from "lucide-react";
 import { supabase } from "../../services/supabase";
 
@@ -37,6 +71,166 @@ const inputClass =
 
 const labelClass =
   "mb-2 block text-xs font-medium uppercase tracking-wider text-zinc-400";
+
+const ICON_GROUPS = [
+  {
+    name: "Development",
+    icons: [
+      { name: "code", label: "Code", Icon: Code2 },
+      { name: "code-xml", label: "Code XML", Icon: CodeXml },
+      { name: "terminal", label: "Terminal", Icon: Terminal },
+      { name: "braces", label: "Braces", Icon: Braces },
+      { name: "file-code", label: "File Code", Icon: FileCode },
+      { name: "file-json", label: "File JSON", Icon: FileJson },
+      { name: "command", label: "Command", Icon: Command },
+      { name: "bug", label: "Debugging", Icon: Bug },
+    ],
+  },
+  {
+    name: "Frontend",
+    icons: [
+      { name: "monitor", label: "Monitor", Icon: Monitor },
+      { name: "panels-top-left", label: "Panels", Icon: PanelsTopLeft },
+      { name: "globe", label: "Web", Icon: Globe },
+      { name: "layout", label: "Layout", Icon: Layout },
+      { name: "smartphone", label: "Mobile", Icon: Smartphone },
+      { name: "laptop", label: "Laptop", Icon: Laptop },
+      { name: "component", label: "Component", Icon: Component },
+      { name: "blocks", label: "Blocks", Icon: Blocks },
+    ],
+  },
+  {
+    name: "Backend",
+    icons: [
+      { name: "server", label: "Server", Icon: Server },
+      { name: "database", label: "Database", Icon: Database },
+      { name: "network", label: "Network", Icon: Network },
+      { name: "cloud", label: "Cloud", Icon: Cloud },
+      { name: "workflow", label: "Workflow", Icon: Workflow },
+      { name: "git-branch", label: "Git Branch", Icon: GitBranch },
+      { name: "package", label: "Package", Icon: Package },
+      { name: "shield-check", label: "Security", Icon: ShieldCheck },
+    ],
+  },
+  {
+    name: "Design",
+    icons: [
+      { name: "palette", label: "Palette", Icon: Palette },
+      { name: "brush", label: "Brush", Icon: Brush },
+      { name: "paintbrush", label: "Paintbrush", Icon: Paintbrush },
+      { name: "pen-tool", label: "Pen Tool", Icon: PenTool },
+      { name: "image", label: "Image", Icon: Image },
+      { name: "layers", label: "Layers", Icon: Layers },
+      { name: "panels-top-left", label: "Interface", Icon: PanelsTopLeft },
+      { name: "component", label: "Components", Icon: Component },
+    ],
+  },
+  {
+    name: "General",
+    icons: [
+      { name: "cpu", label: "CPU", Icon: Cpu },
+      { name: "zap", label: "Power", Icon: Zap },
+      { name: "lightbulb", label: "Ideas", Icon: Lightbulb },
+      { name: "atom", label: "Atom", Icon: Atom },
+      { name: "wrench", label: "Tools", Icon: Wrench },
+      { name: "sparkles", label: "Sparkles", Icon: Sparkles },
+      { name: "code", label: "Programming", Icon: Code2 },
+      { name: "layers-3", label: "Layers 3", Icon: Layers3 },
+    ],
+  },
+];
+
+const ALL_ICONS = ICON_GROUPS.flatMap((group) => group.icons);
+
+function getSkillIcon(iconName) {
+  return ALL_ICONS.find((item) => item.name === iconName)?.Icon || Code2;
+}
+
+function IconPicker({ value, onChange }) {
+  const [activeGroup, setActiveGroup] = useState("Development");
+
+  const selectedIcon = ALL_ICONS.find((item) => item.name === value);
+  const SelectedIcon = selectedIcon?.Icon || Code2;
+
+  const currentGroup =
+    ICON_GROUPS.find((group) => group.name === activeGroup) || ICON_GROUPS[0];
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-col gap-3 rounded-xl border border-white/10 bg-[#111113] p-4 sm:flex-row sm:items-center">
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-white">
+          <SelectedIcon size={27} strokeWidth={1.7} />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-medium text-white">
+            {selectedIcon?.label || "No icon selected"}
+          </p>
+          <p className="mt-1 text-xs text-zinc-500">
+            {value || "Choose an icon from the collection below."}
+          </p>
+        </div>
+
+        {value && (
+          <button
+            type="button"
+            onClick={() => onChange("")}
+            className="rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 transition hover:bg-white/5 hover:text-white"
+          >
+            Clear
+          </button>
+        )}
+      </div>
+
+      <div className="flex gap-2 overflow-x-auto pb-2">
+        {ICON_GROUPS.map((group) => (
+          <button
+            key={group.name}
+            type="button"
+            onClick={() => setActiveGroup(group.name)}
+            className={`shrink-0 rounded-lg border px-3 py-2 text-xs transition ${
+              activeGroup === group.name
+                ? "border-white/30 bg-white text-black"
+                : "border-white/10 bg-[#111113] text-zinc-400 hover:text-white"
+            }`}
+          >
+            {group.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="grid grid-cols-4 gap-2 sm:grid-cols-6 md:grid-cols-8">
+        {currentGroup.icons.map(({ name, label, Icon }) => {
+          const isSelected = value === name;
+
+          return (
+            <button
+              key={`${currentGroup.name}-${name}-${label}`}
+              type="button"
+              title={label}
+              onClick={() => onChange(name)}
+              className={`group flex aspect-square flex-col items-center justify-center gap-2 rounded-xl border transition ${
+                isSelected
+                  ? "border-white/50 bg-white/10 text-white"
+                  : "border-white/10 bg-[#111113] text-zinc-500 hover:border-white/25 hover:bg-white/5 hover:text-white"
+              }`}
+            >
+              <Icon size={21} strokeWidth={1.7} />
+              <span className="max-w-full truncate px-1 text-[9px]">
+                {label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <p className="text-[11px] text-zinc-600">
+        Select an icon to use it for this skill. The icon name will be saved to
+        your existing skills table.
+      </p>
+    </div>
+  );
+}
 
 export default function SkillsPage() {
   const [categories, setCategories] = useState([]);
@@ -176,7 +370,7 @@ export default function SkillsPage() {
       name: skillForm.name.trim(),
       category_id: skillForm.category_id || null,
       proficiency,
-      icon: skillForm.icon.trim() || null,
+      icon: skillForm.icon || null,
       display_order: Number(skillForm.display_order) || 0,
       is_visible: skillForm.is_visible,
     };
@@ -561,88 +755,98 @@ export default function SkillsPage() {
               </p>
             </div>
           ) : (
-            filteredSkills.map((skill) => (
-              <div
-                key={skill.id}
-                className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-[#0e0e10] p-5 sm:flex-row sm:items-center"
-              >
-                <div className="flex min-w-0 flex-1 items-center gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#18181b] text-zinc-300">
-                    <Code2 size={21} />
-                  </div>
+            filteredSkills.map((skill) => {
+              const SkillIcon = getSkillIcon(skill.icon);
 
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="font-medium text-white">{skill.name}</h3>
-
-                      {!skill.is_visible && (
-                        <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-500">
-                          Hidden
-                        </span>
-                      )}
+              return (
+                <div
+                  key={skill.id}
+                  className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-[#0e0e10] p-5 sm:flex-row sm:items-center"
+                >
+                  <div className="flex min-w-0 flex-1 items-center gap-4">
+                    <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#18181b] text-zinc-300">
+                      <SkillIcon size={21} />
                     </div>
 
-                    <p className="mt-1 text-xs text-zinc-500">
-                      {skill.category?.name || "Uncategorized"}
-                      {skill.icon ? ` · ${skill.icon}` : ""}
-                    </p>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="font-medium text-white">{skill.name}</h3>
 
-                    {skill.proficiency !== null &&
-                      skill.proficiency !== undefined && (
-                        <div className="mt-3 flex items-center gap-3">
-                          <div className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-white/10">
-                            <div
-                              className="h-full rounded-full bg-zinc-300"
-                              style={{
-                                width: `${skill.proficiency}%`,
-                              }}
-                            />
-                          </div>
-                          <span className="text-xs tabular-nums text-zinc-500">
-                            {skill.proficiency}%
+                        {!skill.is_visible && (
+                          <span className="rounded-full border border-zinc-700 px-2 py-0.5 text-[10px] text-zinc-500">
+                            Hidden
                           </span>
-                        </div>
-                      )}
+                        )}
+                      </div>
+
+                      <p className="mt-1 text-xs text-zinc-500">
+                        {skill.category?.name || "Uncategorized"}
+                        {skill.icon &&
+                        ALL_ICONS.some((item) => item.name === skill.icon)
+                          ? ` · ${
+                              ALL_ICONS.find((item) => item.name === skill.icon)
+                                .label
+                            }`
+                          : ""}
+                      </p>
+
+                      {skill.proficiency !== null &&
+                        skill.proficiency !== undefined && (
+                          <div className="mt-3 flex items-center gap-3">
+                            <div className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full bg-zinc-300"
+                                style={{
+                                  width: `${skill.proficiency}%`,
+                                }}
+                              />
+                            </div>
+                            <span className="text-xs tabular-nums text-zinc-500">
+                              {skill.proficiency}%
+                            </span>
+                          </div>
+                        )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-3 sm:border-0 sm:pt-0">
+                    <span className="text-xs text-zinc-600">
+                      Order {skill.display_order}
+                    </span>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        onClick={() => toggleVisibility(skill)}
+                        title={skill.is_visible ? "Hide skill" : "Show skill"}
+                        className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-white/5 hover:text-white"
+                      >
+                        {skill.is_visible ? (
+                          <Eye size={16} />
+                        ) : (
+                          <EyeOff size={16} />
+                        )}
+                      </button>
+
+                      <button
+                        onClick={() => openEditSkill(skill)}
+                        title="Edit skill"
+                        className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-white/5 hover:text-white"
+                      >
+                        <Pencil size={16} />
+                      </button>
+
+                      <button
+                        onClick={() => deleteSkill(skill)}
+                        title="Delete skill"
+                        className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400"
+                      >
+                        <Trash2 size={16} />
+                      </button>
+                    </div>
                   </div>
                 </div>
-
-                <div className="flex items-center justify-between gap-3 border-t border-white/5 pt-3 sm:border-0 sm:pt-0">
-                  <span className="text-xs text-zinc-600">
-                    Order {skill.display_order}
-                  </span>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      onClick={() => toggleVisibility(skill)}
-                      title={skill.is_visible ? "Hide skill" : "Show skill"}
-                      className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-white/5 hover:text-white"
-                    >
-                      {skill.is_visible ? (
-                        <Eye size={16} />
-                      ) : (
-                        <EyeOff size={16} />
-                      )}
-                    </button>
-
-                    <button
-                      onClick={() => openEditSkill(skill)}
-                      title="Edit skill"
-                      className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-white/5 hover:text-white"
-                    >
-                      <Pencil size={16} />
-                    </button>
-
-                    <button
-                      onClick={() => deleteSkill(skill)}
-                      title="Delete skill"
-                      className="rounded-lg p-2.5 text-zinc-500 transition hover:bg-red-500/10 hover:text-red-400"
-                    >
-                      <Trash2 size={16} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))
+              );
+            })
           )}
         </div>
 
@@ -743,38 +947,33 @@ export default function SkillsPage() {
               </div>
 
               <div>
-                <label className={labelClass}>Icon name</label>
+                <label className={labelClass}>Display order</label>
                 <input
+                  type="number"
+                  min="0"
                   className={inputClass}
-                  value={skillForm.icon}
+                  value={skillForm.display_order}
                   onChange={(event) =>
                     setSkillForm({
                       ...skillForm,
-                      icon: event.target.value,
+                      display_order: event.target.value,
                     })
                   }
-                  placeholder="e.g. code-2"
                 />
               </div>
             </div>
 
             <div>
-              <label className={labelClass}>Display order</label>
-              <input
-                type="number"
-                min="0"
-                className={inputClass}
-                value={skillForm.display_order}
-                onChange={(event) =>
+              <label className={labelClass}>Choose skill icon</label>
+              <IconPicker
+                value={skillForm.icon}
+                onChange={(icon) =>
                   setSkillForm({
                     ...skillForm,
-                    display_order: event.target.value,
+                    icon,
                   })
                 }
               />
-              <p className="mt-2 text-xs text-zinc-600">
-                Lower numbers appear first when displaying skills.
-              </p>
             </div>
 
             <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-[#111113] p-4">

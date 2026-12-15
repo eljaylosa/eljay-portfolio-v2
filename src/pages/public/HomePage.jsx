@@ -198,6 +198,7 @@ export default function HomePage() {
         ) : ActiveScreen ? (
           <ActiveScreen
             profile={portfolio.profile}
+            characters={portfolio.characters}
             socialLinks={portfolio.socialLinks}
             projects={portfolio.projects}
             getProjectImage={portfolio.getProjectImage}

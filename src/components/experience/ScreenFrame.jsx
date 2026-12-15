@@ -12,7 +12,7 @@ export default function ScreenFrame({
 
   return (
     <main
-      className={`relative isolate flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#050B18] px-4 pb-5 pt-5 text-white sm:px-10 sm:pb-8 sm:pt-9 lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden lg:px-16 ${
+      className={`relative isolate flex min-h-[100svh] w-full flex-col overflow-x-hidden bg-[#050B18] px-4 pb-5 pt-3 text-white sm:px-10 sm:pb-6 sm:pt-4 lg:h-[100dvh] lg:min-h-0 lg:overflow-hidden lg:px-16 ${
         transitioning ? "pointer-events-none" : ""
       }`}
     >
@@ -50,7 +50,7 @@ export default function ScreenFrame({
       </div>
 
       {/* HEADER */}
-      <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] pb-4 sm:pb-5">
+      <header className="relative z-20 flex shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] pb-3 sm:pb-3">
         <div className="flex min-w-0 items-center gap-3">
           <div className="h-2 w-2 shrink-0 rotate-45 bg-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.7)]" />
 
@@ -69,40 +69,46 @@ export default function ScreenFrame({
       </header>
 
       {/* CONTENT */}
-      <section className="relative z-10 min-h-0 flex-1 py-9 sm:py-14 lg:overflow-y-auto lg:overscroll-y-contain lg:py-16">
+      <section className="relative z-10 min-h-0 flex-1 py-3 sm:py-5 lg:overflow-y-auto lg:overscroll-y-contain lg:py-5">
         <div className="mx-auto w-full max-w-7xl">
-          <div className="mb-8 sm:mb-14">
-            <div className="mb-4 flex items-center gap-3 sm:mb-6">
-              <div className="h-px w-6 bg-cyan-400 sm:w-8" />
+          {(eyebrow || title || description) && (
+            <div className="mb-4 sm:mb-6">
+              {eyebrow && (
+                <div className="mb-2 flex items-center gap-3">
+                  <div className="h-px w-6 bg-cyan-400 sm:w-8" />
 
-              <p className="text-[9px] font-bold tracking-[0.22em] text-cyan-300 sm:text-xs sm:tracking-[0.3em]">
-                {eyebrow}
-              </p>
+                  <p className="text-[9px] font-bold tracking-[0.22em] text-cyan-300 sm:text-xs sm:tracking-[0.3em]">
+                    {eyebrow}
+                  </p>
+                </div>
+              )}
+
+              {title && (
+                <h1 className="break-words text-[clamp(2.2rem,8vw,5rem)] font-black leading-[0.88] tracking-[-0.075em] text-white">
+                  {title}
+                  <span className="text-blue-400">.</span>
+                </h1>
+              )}
+
+              {description && (
+                <p className="mt-3 max-w-2xl text-xs leading-6 tracking-wide text-slate-300/80 sm:mt-4 sm:text-sm sm:leading-7">
+                  {description}
+                </p>
+              )}
             </div>
+          )}
 
-            <h1 className="break-words text-[clamp(2.8rem,11vw,8rem)] font-black leading-[0.88] tracking-[-0.075em] text-white sm:text-[clamp(3.5rem,10vw,8rem)]">
-              {title}
-              <span className="text-blue-400">.</span>
-            </h1>
-
-            {description && (
-              <p className="mt-5 max-w-2xl text-xs leading-7 tracking-wide text-slate-300/80 sm:mt-7 sm:text-base sm:leading-8">
-                {description}
-              </p>
-            )}
-          </div>
-
-          <div className="w-full pb-6 sm:pb-8">{children}</div>
+          <div className="w-full pb-4 sm:pb-5">{children}</div>
         </div>
       </section>
 
       {/* FOOTER */}
-      <footer className="relative z-20 flex shrink-0 flex-col-reverse items-start justify-between gap-3 border-t border-white/[0.08] pt-4 sm:flex-row sm:items-center sm:gap-5 sm:pt-5">
+      <footer className="relative z-20 flex shrink-0 flex-col-reverse items-start justify-between gap-2 border-t border-white/[0.08] pt-3 sm:flex-row sm:items-center sm:gap-5 sm:pt-3">
         <button
           type="button"
           onClick={returnToMenu}
           disabled={transitioning}
-          className="group inline-flex min-h-10 items-center gap-3 text-[9px] font-bold tracking-[0.18em] text-slate-400 transition-colors duration-300 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050B18] sm:text-[10px] sm:tracking-[0.22em]"
+          className="group inline-flex min-h-9 items-center gap-3 text-[9px] font-bold tracking-[0.18em] text-slate-400 transition-colors duration-300 hover:text-cyan-300 disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 focus-visible:ring-offset-4 focus-visible:ring-offset-[#050B18] sm:text-[10px] sm:tracking-[0.22em]"
         >
           <span className="text-lg transition-transform duration-300 group-hover:-translate-x-1">
             ←

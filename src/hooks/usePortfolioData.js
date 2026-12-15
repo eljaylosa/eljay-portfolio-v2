@@ -51,6 +51,7 @@ export function formatDate(date) {
 export default function usePortfolioData() {
   const [data, setData] = useState({
     profile: DEFAULT_PROFILE,
+    characters: [],
     socialLinks: [],
     projects: [],
     projectImages: [],
@@ -81,6 +82,12 @@ export default function usePortfolioData() {
             .limit(1)
             .maybeSingle(),
 
+          supabase
+            .from("profile_characters")
+            .select("*")
+            .eq("is_visible", true)
+            .order("display_order", { ascending: true }),
+
           supabase.from("social_links").select("*"),
           supabase.from("projects").select("*"),
           supabase.from("project_images").select("*"),
@@ -93,6 +100,7 @@ export default function usePortfolioData() {
 
         const [
           profileResult,
+          characterResult,
           socialResult,
           projectResult,
           imageResult,
@@ -104,6 +112,7 @@ export default function usePortfolioData() {
         ] = results;
 
         const errors = results.filter((result) => result.error);
+
         errors.forEach((result) => {
           console.error("[Portfolio data]", result.error);
         });
@@ -114,16 +123,25 @@ export default function usePortfolioData() {
           profile: profileResult.data
             ? { ...DEFAULT_PROFILE, ...profileResult.data }
             : DEFAULT_PROFILE,
+
+          characters: sortItems(characterResult.data || []).filter(
+            (character) => character.is_visible === true
+          ),
+
           socialLinks: sortItems((socialResult.data || []).filter(isPublic)),
           projects: sortItems((projectResult.data || []).filter(isPublic)),
           projectImages: imageResult.data || [],
+
           skillCategories: sortItems(
             (categoryResult.data || []).filter(isPublic)
           ),
+
           skills: sortItems((skillResult.data || []).filter(isPublic)),
+
           experiences: sortItems(
             (experienceResult.data || []).filter(isPublic)
           ),
+
           education: sortItems((educationResult.data || []).filter(isPublic)),
           certificates: sortItems(
             (certificateResult.data || []).filter(isPublic)
@@ -135,7 +153,10 @@ export default function usePortfolioData() {
         }
       } catch (err) {
         console.error("[Portfolio] Loading failed:", err);
-        if (mounted) setError("Unable to load portfolio content.");
+
+        if (mounted) {
+          setError("Unable to load portfolio content.");
+        }
       } finally {
         if (mounted) setLoading(false);
       }

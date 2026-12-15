@@ -268,17 +268,19 @@ export default function MainMenu() {
               className="pointer-events-none absolute -left-2 top-3 hidden h-[90%] w-px bg-gradient-to-b from-transparent via-cyan-300/50 to-transparent lg:block"
             />
 
-            <div className="relative flex flex-col gap-1 sm:gap-[2px]">
-              {screens.map((screen, index) => (
-                <MenuItem
-                  key={screen.id}
-                  screen={screen}
-                  index={index}
-                  active={selectedIndex === index}
-                  onClick={() => openScreen(screen.id)}
-                  onHover={() => playSfx("hover")}
-                />
-              ))}
+            <div className="[perspective:1100px] [perspective-origin:50%_50%]">
+              <div className="[transform-style:preserve-3d] flex flex-col gap-1">
+                {screens.map((screen, index) => (
+                  <MenuItem
+                    key={screen.id}
+                    screen={screen}
+                    index={index}
+                    active={selectedIndex === index}
+                    onClick={() => openScreen(screen.id)}
+                    onHover={() => playSfx("hover")}
+                  />
+                ))}
+              </div>
             </div>
           </div>
 

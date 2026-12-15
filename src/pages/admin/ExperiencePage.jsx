@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   Plus,
   Search,
@@ -14,8 +14,16 @@ import {
   AlertCircle,
   Eye,
   Clock3,
+  ImagePlus,
+  Upload,
+  Image as ImageIcon,
+  RefreshCw,
 } from "lucide-react";
 import { supabase } from "../../services/supabase";
+
+const BUCKET = "portfolio-media";
+const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
+const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 const EMPTY_FORM = {
   position: "",
@@ -48,12 +56,26 @@ export default function ExperiencePage() {
   const [editingExperience, setEditingExperience] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
 
+  const [imageFile, setImageFile] = useState(null);
+  const [imagePreview, setImagePreview] = useState("");
+  const [removeImage, setRemoveImage] = useState(false);
+
+  const fileInputRef = useRef(null);
+
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
     loadExperiences();
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (imagePreview.startsWith("blob:")) {
+        URL.revokeObjectURL(imagePreview);
+      }
+    };
+  }, [imagePreview]);
 
   async function loadExperiences() {
     setLoading(true);
@@ -103,12 +125,23 @@ export default function ExperiencePage() {
     }));
   }
 
+  function resetImageState() {
+    setImageFile(null);
+    setImagePreview("");
+    setRemoveImage(false);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  }
+
   function openCreateModal() {
     setEditingExperience(null);
     setForm({
       ...EMPTY_FORM,
       display_order: experiences.length,
     });
+    resetImageState();
     setError("");
     setModalOpen(true);
   }
@@ -129,13 +162,85 @@ export default function ExperiencePage() {
       display_order: item.display_order ?? 0,
     });
 
+    resetImageState();
+    setImagePreview(item.image_url || "");
     setError("");
     setModalOpen(true);
+  }
+
+  function handleImageSelect(event) {
+    const file = event.target.files?.[0];
+
+    if (!file) return;
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      setError("Please upload a JPG, PNG, or WEBP image.");
+      event.target.value = "";
+      return;
+    }
+
+    if (file.size > MAX_IMAGE_SIZE) {
+      setError("Image must not exceed 10 MB.");
+      event.target.value = "";
+      return;
+    }
+
+    setError("");
+
+    setImageFile(file);
+    setImagePreview(URL.createObjectURL(file));
+    setRemoveImage(false);
+  }
+
+  function clearSelectedImage() {
+    setImageFile(null);
+    setImagePreview("");
+    setRemoveImage(true);
+
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
   }
 
   function showNotice(message) {
     setNotice(message);
     setError("");
+  }
+
+  async function uploadExperienceImage(file) {
+    const extension = file.name.split(".").pop()?.toLowerCase() || "jpg";
+    const filePath = `experiences/${crypto.randomUUID()}.${extension}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from(BUCKET)
+      .upload(filePath, file, {
+        cacheControl: "3600",
+        upsert: false,
+        contentType: file.type,
+      });
+
+    if (uploadError) {
+      throw new Error(uploadError.message);
+    }
+
+    const { data } = supabase.storage.from(BUCKET).getPublicUrl(filePath);
+
+    return {
+      image_url: data.publicUrl,
+      image_path: filePath,
+    };
+  }
+
+  async function removeStorageImage(path) {
+    if (!path) return;
+
+    const { error: storageError } = await supabase.storage
+      .from(BUCKET)
+      .remove([path]);
+
+    if (storageError) {
+      console.error("Storage cleanup failed:", storageError.message);
+    }
   }
 
   async function saveExperience(event) {
@@ -159,48 +264,83 @@ export default function ExperiencePage() {
     setSaving(true);
     setError("");
 
-    const payload = {
-      position: form.position.trim(),
-      company: form.company.trim(),
-      description: form.description.trim() || null,
-      employment_type: form.employment_type.trim() || null,
-      location: form.location.trim() || null,
-      start_date: form.start_date || null,
-      end_date: form.is_current ? null : form.end_date || null,
-      is_current: form.is_current,
-      status: form.status,
-      display_order: Number(form.display_order) || 0,
-    };
+    let uploadedImage = null;
 
-    let result;
+    try {
+      if (imageFile) {
+        uploadedImage = await uploadExperienceImage(imageFile);
+      }
 
-    if (editingExperience) {
-      result = await supabase
-        .from("experiences")
-        .update(payload)
-        .eq("id", editingExperience.id);
-    } else {
-      result = await supabase.from("experiences").insert(payload);
-    }
+      const oldImagePath = editingExperience?.image_path || null;
 
-    if (result.error) {
-      setError(result.error.message);
+      const imageData = uploadedImage
+        ? uploadedImage
+        : removeImage
+        ? { image_url: null, image_path: null }
+        : {
+            image_url: editingExperience?.image_url || null,
+            image_path: oldImagePath,
+          };
+
+      const payload = {
+        position: form.position.trim(),
+        company: form.company.trim(),
+        description: form.description.trim() || null,
+        employment_type: form.employment_type.trim() || null,
+        location: form.location.trim() || null,
+        start_date: form.start_date || null,
+        end_date: form.is_current ? null : form.end_date || null,
+        is_current: form.is_current,
+        status: form.status,
+        display_order: Number(form.display_order) || 0,
+        ...imageData,
+      };
+
+      let result;
+
+      if (editingExperience) {
+        result = await supabase
+          .from("experiences")
+          .update(payload)
+          .eq("id", editingExperience.id);
+      } else {
+        result = await supabase.from("experiences").insert(payload);
+      }
+
+      if (result.error) {
+        if (uploadedImage?.image_path) {
+          await removeStorageImage(uploadedImage.image_path);
+        }
+
+        throw new Error(result.error.message);
+      }
+
+      // Remove the previous image only after the database update succeeds.
+      if (editingExperience && oldImagePath && (uploadedImage || removeImage)) {
+        await removeStorageImage(oldImagePath);
+      }
+
+      setModalOpen(false);
+      setEditingExperience(null);
+      setForm(EMPTY_FORM);
+      resetImageState();
+
+      showNotice(
+        editingExperience
+          ? "Experience updated successfully."
+          : "Experience added successfully."
+      );
+
+      await loadExperiences();
+    } catch (saveError) {
+      if (uploadedImage?.image_path) {
+        await removeStorageImage(uploadedImage.image_path);
+      }
+
+      setError(saveError.message || "Something went wrong while saving.");
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setSaving(false);
-    setModalOpen(false);
-    setEditingExperience(null);
-    setForm(EMPTY_FORM);
-
-    showNotice(
-      editingExperience
-        ? "Experience updated successfully."
-        : "Experience added successfully."
-    );
-
-    await loadExperiences();
   }
 
   async function deleteExperience(item) {
@@ -220,8 +360,22 @@ export default function ExperiencePage() {
       return;
     }
 
+    if (item.image_path) {
+      await removeStorageImage(item.image_path);
+    }
+
     showNotice("Experience deleted successfully.");
     await loadExperiences();
+  }
+
+  function closeModal() {
+    if (saving) return;
+
+    setModalOpen(false);
+    setEditingExperience(null);
+    setForm(EMPTY_FORM);
+    resetImageState();
+    setError("");
   }
 
   function formatDate(date) {
@@ -383,8 +537,16 @@ export default function ExperiencePage() {
             >
               <div className="flex flex-col justify-between gap-5 sm:flex-row">
                 <div className="flex min-w-0 gap-4">
-                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-[#18181b] text-zinc-300">
-                    <BriefcaseBusiness size={21} />
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-[#18181b] text-zinc-300">
+                    {item.image_url ? (
+                      <img
+                        src={item.image_url}
+                        alt={`${item.position} proof`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <BriefcaseBusiness size={21} />
+                    )}
                   </div>
 
                   <div className="min-w-0">
@@ -408,6 +570,13 @@ export default function ExperiencePage() {
                       {item.is_current && (
                         <span className="rounded-full border border-blue-500/20 bg-blue-500/10 px-2 py-0.5 text-[10px] text-blue-400">
                           Current
+                        </span>
+                      )}
+
+                      {item.image_url && (
+                        <span className="flex items-center gap-1 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 text-[10px] text-cyan-400">
+                          <ImageIcon size={11} />
+                          Proof attached
                         </span>
                       )}
                     </div>
@@ -480,13 +649,14 @@ export default function ExperiencePage() {
                   {editingExperience ? "Edit experience" : "Add experience"}
                 </h2>
                 <p className="mt-1 text-xs text-zinc-500">
-                  Add details about your professional experience.
+                  Add details and proof of your experience.
                 </p>
               </div>
 
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
+                disabled={saving}
                 className="rounded-lg p-2 text-zinc-500 hover:bg-white/5 hover:text-white"
               >
                 <X size={19} />
@@ -494,10 +664,89 @@ export default function ExperiencePage() {
             </div>
 
             {error && (
-              <div className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-400">
+              <div className="flex items-center gap-2 rounded-xl border border-red-500/20 bg-red-500/5 p-3 text-sm text-red-400">
+                <AlertCircle size={16} />
                 {error}
               </div>
             )}
+
+            {/* Proof image uploader */}
+            <div>
+              <label className={labelClass}>Experience proof image</label>
+
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+
+              {imagePreview ? (
+                <div className="overflow-hidden rounded-2xl border border-white/10 bg-[#111113]">
+                  <div className="relative">
+                    <img
+                      src={imagePreview}
+                      alt="Experience proof preview"
+                      className="max-h-72 w-full object-contain"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={clearSelectedImage}
+                      disabled={saving}
+                      className="absolute right-3 top-3 rounded-lg border border-white/10 bg-black/70 p-2 text-white transition hover:bg-red-500"
+                      title="Remove image"
+                    >
+                      <Trash2 size={16} />
+                    </button>
+                  </div>
+
+                  <div className="flex flex-col gap-3 border-t border-white/10 p-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="flex items-center gap-2 text-xs text-zinc-400">
+                      <CheckCircle2 size={15} className="text-emerald-400" />
+                      {imageFile ? imageFile.name : "Current proof image"}
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={saving}
+                      className="flex items-center justify-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5"
+                    >
+                      <RefreshCw size={14} />
+                      Replace image
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={saving}
+                  className="flex w-full flex-col items-center justify-center rounded-2xl border border-dashed border-white/15 bg-[#111113] px-5 py-10 text-center transition hover:border-cyan-400/40 hover:bg-cyan-400/[0.03]"
+                >
+                  <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-white/10 bg-white/5 text-zinc-400">
+                    <ImagePlus size={23} />
+                  </div>
+
+                  <p className="text-sm font-medium text-white">
+                    Upload proof image
+                  </p>
+                  <p className="mt-1 text-xs text-zinc-500">
+                    Click to browse or select an image
+                  </p>
+                  <p className="mt-3 text-[10px] text-zinc-600">
+                    JPG, PNG, WEBP · Maximum 10 MB
+                  </p>
+
+                  <span className="mt-4 flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-black">
+                    <Upload size={14} />
+                    Choose image
+                  </span>
+                </button>
+              )}
+            </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div>
@@ -647,7 +896,8 @@ export default function ExperiencePage() {
             <div className="flex justify-end gap-3 border-t border-white/10 pt-5">
               <button
                 type="button"
-                onClick={() => setModalOpen(false)}
+                onClick={closeModal}
+                disabled={saving}
                 className="rounded-xl border border-white/10 px-4 py-3 text-sm text-zinc-400 hover:bg-white/5"
               >
                 Cancel
