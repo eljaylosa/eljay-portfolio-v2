@@ -134,11 +134,20 @@ function ProjectCard({ project, selected, onClick }) {
       onClick={onClick}
       aria-pressed={selected}
       className={`group relative flex w-full min-w-0 flex-col overflow-hidden border text-left transition-all duration-500 ${
-        selected
+        project.featured
+          ? "featured-project-card border-cyan-300/50 bg-[#0b1c32] shadow-[0_0_25px_rgba(34,211,238,0.13),inset_0_0_25px_rgba(34,211,238,0.035)] hover:-translate-y-1 hover:border-cyan-200 hover:shadow-[0_0_40px_rgba(34,211,238,0.24)]"
+          : selected
           ? "border-cyan-200/60 bg-[#10223c] shadow-[0_0_35px_rgba(34,211,238,0.12)]"
           : "border-blue-200/10 bg-[#091326]/85 hover:-translate-y-1 hover:border-cyan-200/40 hover:bg-[#0c1b31]"
       }`}
     >
+      {project.featured && (
+        <>
+          <div className="pointer-events-none absolute inset-0 z-0 bg-[radial-gradient(ellipse_at_top_right,rgba(34,211,238,0.13),transparent_55%)]" />
+          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 h-px bg-gradient-to-r from-transparent via-cyan-200 to-transparent opacity-80" />
+          <div className="pointer-events-none absolute bottom-0 left-0 z-20 h-[2px] w-full bg-gradient-to-r from-transparent via-cyan-300/80 to-transparent" />
+        </>
+      )}
       <div className="relative aspect-[16/10] w-full overflow-hidden bg-[#050B18]">
         {project.image ? (
           <img
@@ -481,23 +490,25 @@ export default function ProjectsScreen({
   const filteredProjects = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    return archiveProjects.filter((project) => {
-      const matchesCategory =
-        activeCategory === "ALL" || project.category === activeCategory;
+    return archiveProjects
+      .filter((project) => {
+        const matchesCategory =
+          activeCategory === "ALL" || project.category === activeCategory;
 
-      const searchable = [
-        project.title,
-        project.category,
-        project.shortDescription,
-        project.description,
-        project.role,
-        ...project.technologies,
-      ]
-        .join(" ")
-        .toLowerCase();
+        const searchable = [
+          project.title,
+          project.category,
+          project.shortDescription,
+          project.description,
+          project.role,
+          ...project.technologies,
+        ]
+          .join(" ")
+          .toLowerCase();
 
-      return matchesCategory && (!query || searchable.includes(query));
-    });
+        return matchesCategory && (!query || searchable.includes(query));
+      })
+      .sort((a, b) => Number(b.featured) - Number(a.featured));
   }, [archiveProjects, activeCategory, search]);
 
   const selectedProject = archiveProjects.find(
