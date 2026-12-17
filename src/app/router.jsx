@@ -16,6 +16,7 @@ import MessagesPage from "../pages/admin/MessagesPage";
 import AnalyticsPage from "../pages/admin/AnalyticsPage";
 import ActivityLogsPage from "../pages/admin/ActivityLogsPage";
 import SettingsPage from "../pages/admin/SettingsPage";
+import MusicLibraryPage from "../pages/admin/MusicLibraryPage";
 
 import PortfolioAnalytics from "../components/PortfolioAnalytics";
 
@@ -79,6 +80,7 @@ export default function AppRouter() {
           <Route path="messages" element={<MessagesPage />} />
           <Route path="activity" element={<ActivityLogsPage />} />
           <Route path="settings" element={<SettingsPage />} />
+          <Route path="music" element={<MusicLibraryPage />} />
         </Route>
 
         {/* Unknown routes */}

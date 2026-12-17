@@ -1,5 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "../services/supabase";
+import { setPlaylistTracks } from "../services/experienceAudio";
+
+const MUSIC_BUCKET = "portfolio-music";
 
 const DEFAULT_PROFILE = {
   full_name: "Eljay Losa",
@@ -27,19 +30,42 @@ function sortItems(items = []) {
   );
 }
 
+function getStorageUrl(path) {
+  if (!path) return null;
+
+  // Already a complete URL.
+  if (/^https?:\/\//i.test(path)) return path;
+
+  const { data } = supabase.storage.from(MUSIC_BUCKET).getPublicUrl(path);
+
+  return data?.publicUrl || null;
+}
+
+function formatMusicTrack(track) {
+  return {
+    ...track,
+    audio_path: getStorageUrl(track.audio_path),
+    cover_url: getStorageUrl(track.cover_path),
+  };
+}
+
 export function getValue(object, keys, fallback = "") {
   for (const key of keys) {
     const value = object?.[key];
+
     if (value !== null && value !== undefined && value !== "") {
       return value;
     }
   }
+
   return fallback;
 }
 
 export function formatDate(date) {
   if (!date) return "Present";
+
   const parsed = new Date(date);
+
   if (Number.isNaN(parsed.getTime())) return date;
 
   return parsed.toLocaleDateString("en-US", {
@@ -60,6 +86,7 @@ export default function usePortfolioData() {
     experiences: [],
     education: [],
     certificates: [],
+    musicTracks: [],
   });
 
   const [loading, setLoading] = useState(true);
@@ -96,6 +123,13 @@ export default function usePortfolioData() {
           supabase.from("experiences").select("*"),
           supabase.from("education").select("*"),
           supabase.from("certificates").select("*"),
+
+          // PUBLIC MUSIC LIBRARY
+          supabase
+            .from("music_tracks")
+            .select("*")
+            .eq("is_active", true)
+            .order("display_order", { ascending: true }),
         ]);
 
         const [
@@ -109,15 +143,27 @@ export default function usePortfolioData() {
           experienceResult,
           educationResult,
           certificateResult,
+          musicResult,
         ] = results;
 
-        const errors = results.filter((result) => result.error);
+        const errors = results.slice(0, 10).filter((result) => result.error);
 
         errors.forEach((result) => {
           console.error("[Portfolio data]", result.error);
         });
 
+        if (musicResult.error) {
+          console.error("[Music Library] Loading failed:", musicResult.error);
+        }
+
         if (!mounted) return;
+
+        const musicTracks = musicResult.error
+          ? []
+          : sortItems(musicResult.data || []).map(formatMusicTrack);
+
+        // Update the centralized music playback service.
+        setPlaylistTracks(musicTracks);
 
         setData({
           profile: profileResult.data
@@ -129,7 +175,9 @@ export default function usePortfolioData() {
           ),
 
           socialLinks: sortItems((socialResult.data || []).filter(isPublic)),
+
           projects: sortItems((projectResult.data || []).filter(isPublic)),
+
           projectImages: imageResult.data || [],
 
           skillCategories: sortItems(
@@ -143,9 +191,12 @@ export default function usePortfolioData() {
           ),
 
           education: sortItems((educationResult.data || []).filter(isPublic)),
+
           certificates: sortItems(
             (certificateResult.data || []).filter(isPublic)
           ),
+
+          musicTracks,
         });
 
         if (errors.length) {
@@ -157,8 +208,12 @@ export default function usePortfolioData() {
         if (mounted) {
           setError("Unable to load portfolio content.");
         }
+
+        setPlaylistTracks([]);
       } finally {
-        if (mounted) setLoading(false);
+        if (mounted) {
+          setLoading(false);
+        }
       }
     }
 
@@ -171,7 +226,13 @@ export default function usePortfolioData() {
 
   const groupedSkills = useMemo(() => {
     if (!data.skillCategories.length) {
-      return [{ id: "general", name: "Skills", items: data.skills }];
+      return [
+        {
+          id: "general",
+          name: "Skills",
+          items: data.skills,
+        },
+      ];
     }
 
     return data.skillCategories.map((category) => ({

@@ -54,6 +54,7 @@ export function ExperienceProvider({ children }) {
       };
 
       setAudioSettings(settings);
+
       return settings;
     } catch {
       return getAudioSettings();
@@ -98,6 +99,7 @@ export function ExperienceProvider({ children }) {
     setTransitionDirection("enter");
     setTransitionPhase("covering");
 
+    // Play the selected track from the Admin Music Library.
     playMusic("menu", 1000);
 
     const coverTimer = window.setTimeout(() => {
@@ -167,8 +169,8 @@ export function ExperienceProvider({ children }) {
 
       playSfx("confirm");
       playSfx("transition");
-      playMusic("section", 800);
 
+      // Music continues playing while navigating sections.
       startTransition(screenId, "enter");
     },
     [activeScreen, startTransition]
@@ -180,8 +182,8 @@ export function ExperienceProvider({ children }) {
 
     playSfx("back");
     playSfx("transition");
-    playMusic("menu", 800);
 
+    // Keep the currently selected track playing.
     startTransition("menu", "exit");
   }, [activeScreen, startTransition]);
 

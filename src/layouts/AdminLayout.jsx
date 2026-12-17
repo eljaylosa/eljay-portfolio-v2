@@ -21,6 +21,7 @@ import {
   Zap,
   Image,
   Code2,
+  Music2,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -51,6 +52,11 @@ const navigation = [
     label: "CONTENT",
     items: [
       { name: "Media library", path: "/admin/media", icon: Image },
+      {
+        name: "Music Library",
+        path: "/admin/music",
+        icon: Music2,
+      },
       { name: "Messages", path: "/admin/messages", icon: MessageSquare },
     ],
   },

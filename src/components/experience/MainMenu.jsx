@@ -3,6 +3,7 @@ import { useExperience } from "../../contexts/ExperienceContext";
 import { playSfx } from "../../services/experienceAudio";
 import MenuItem from "./MenuItem";
 import AudioControls from "./AudioControls";
+import MusicPlayer from "./MusicPlayer";
 
 const MENU_VIDEO = "/videos/menu-background.mp4";
 
@@ -331,6 +332,8 @@ export default function MainMenu() {
       {/* CORNER DETAILS */}
       <div className="pointer-events-none absolute bottom-0 right-0 h-16 w-16 border-b border-r border-cyan-300/30 sm:h-24 sm:w-24" />
       <div className="pointer-events-none absolute left-0 top-0 h-16 w-16 border-l border-t border-cyan-300/30 sm:h-24 sm:w-24" />
+
+      <MusicPlayer />
     </main>
   );
 }
