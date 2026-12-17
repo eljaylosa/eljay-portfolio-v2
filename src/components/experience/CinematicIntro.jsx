@@ -4,7 +4,7 @@ import { playSfx } from "../../services/experienceAudio";
 
 const ENTRY_NOTICE_KEY = "eljay-entry-notice-acknowledged";
 
-export default function CinematicIntro() {
+export default function CinematicIntro({ musicReady = true }) {
   const { enterExperience, audioSettings, updateAudioSettings } =
     useExperience();
 
@@ -40,7 +40,7 @@ export default function CinematicIntro() {
   };
 
   const handleEnter = () => {
-    if (enterLock.current || entering) return;
+    if (!musicReady || enterLock.current || entering) return;
 
     // Skip the reminder if the user has already acknowledged it.
     if (hasAcknowledgedNotice()) {
@@ -164,7 +164,7 @@ export default function CinematicIntro() {
         <button
           type="button"
           onClick={handleEnter}
-          disabled={entering}
+          disabled={entering || !musicReady}
           className={`group relative mt-16 flex items-center gap-5 border border-cyan-200/35 bg-blue-500/[0.07] px-9 py-4 transition-all duration-700 hover:border-cyan-200 hover:bg-cyan-300/10 hover:shadow-[0_0_35px_rgba(34,211,238,0.2)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-300 disabled:cursor-wait disabled:opacity-60 ${
             ready ? "translate-y-0 opacity-100" : "translate-y-5 opacity-0"
           }`}
@@ -172,7 +172,11 @@ export default function CinematicIntro() {
           <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-cyan-300/10 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
 
           <span className="relative text-[10px] font-bold tracking-[0.35em] text-blue-50">
-            {entering ? "ENTERING" : "ENTER"}
+            {entering
+              ? "ENTERING"
+              : !musicReady
+              ? "LOADING EXPERIENCE"
+              : "ENTER"}
           </span>
 
           <span className="relative text-lg text-cyan-300 transition-transform duration-300 group-hover:translate-x-2">

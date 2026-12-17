@@ -192,7 +192,7 @@ export default function HomePage() {
         className={`relative z-10 min-h-screen w-full transform-gpu transition-[transform,filter,opacity] duration-[550ms] ease-[cubic-bezier(0.22,1,0.36,1)] ${stageTransition}`}
       >
         {!introCompleted ? (
-          <CinematicIntro />
+          <CinematicIntro musicReady={!portfolio.loading} />
         ) : activeScreen === "menu" ? (
           <MainMenu />
         ) : ActiveScreen ? (

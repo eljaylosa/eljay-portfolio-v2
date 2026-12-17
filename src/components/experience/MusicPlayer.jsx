@@ -105,7 +105,6 @@ export default function MusicPlayer() {
 
         if (mounted) {
           setTracks([]);
-          setPlaylistTracks([]);
         }
       } finally {
         if (mounted) setLoading(false);
