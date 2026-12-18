@@ -15,6 +15,10 @@ import {
   CheckCircle2,
   Clock,
   Inbox,
+  Eye,
+  Users,
+  Activity,
+  Monitor,
 } from "lucide-react";
 import { supabase } from "../../services/supabase";
 
@@ -31,6 +35,16 @@ const MONTHS = [
   "Oct",
   "Nov",
   "Dec",
+];
+
+const PORTFOLIO_SECTIONS = [
+  { id: "profile", label: "Profile" },
+  { id: "projects", label: "Projects" },
+  { id: "skills", label: "Skills" },
+  { id: "experience", label: "Experience" },
+  { id: "education", label: "Education" },
+  { id: "certificates", label: "Certificates" },
+  { id: "contact", label: "Contact" },
 ];
 
 function StatCard({ label, value, icon: Icon, description }) {
@@ -179,9 +193,180 @@ export default function AnalyticsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  const [traffic, setTraffic] = useState({
+    totalViews: 0,
+    uniqueVisitors: 0,
+    totalSessions: 0,
+    liveVisitors: 0,
+    recentActivity: [],
+    lastUpdated: null,
+  });
+
+  const [trafficError, setTrafficError] = useState("");
+
+  // Most Visited Sections
+  const [sectionVisits, setSectionVisits] = useState(
+    PORTFOLIO_SECTIONS.map((section) => ({
+      ...section,
+      visits: 0,
+    }))
+  );
+
+  const [sectionVisitsError, setSectionVisitsError] = useState("");
+
   useEffect(() => {
     fetchAnalytics();
+
+    // Refresh the live visitor list every 15 seconds.
+    const interval = window.setInterval(() => {
+      fetchLiveVisitors();
+    }, 15000);
+
+    return () => window.clearInterval(interval);
   }, []);
+
+  async function fetchLiveVisitors() {
+    const cutoff = new Date(Date.now() - 90 * 1000).toISOString();
+
+    const { data: heartbeats, error: heartbeatError } = await supabase
+      .from("portfolio_events")
+      .select("visitor_id, session_id, page_path, device_type, created_at")
+      .eq("event_name", "session_heartbeat")
+      .gte("created_at", cutoff)
+      .order("created_at", { ascending: false });
+
+    if (heartbeatError) {
+      setTrafficError(heartbeatError.message);
+      return;
+    }
+
+    const latestBySession = new Map();
+
+    (heartbeats || []).forEach((event) => {
+      const key = event.session_id || event.visitor_id;
+
+      if (key && !latestBySession.has(key)) {
+        latestBySession.set(key, event);
+      }
+    });
+
+    setTraffic((current) => ({
+      ...current,
+      liveVisitors: latestBySession.size,
+      recentActivity: Array.from(latestBySession.values()).slice(0, 8),
+      lastUpdated: new Date().toISOString(),
+    }));
+
+    setTrafficError("");
+  }
+
+  async function fetchTrafficSummary() {
+    setTrafficError("");
+
+    const { count: totalViews, error: viewsError } = await supabase
+      .from("portfolio_events")
+      .select("id", { count: "exact", head: true })
+      .eq("event_name", "page_view");
+
+    if (viewsError) {
+      setTrafficError(viewsError.message);
+      return;
+    }
+
+    // Read identifiers in pages so the dashboard is not limited to
+    // Supabase/PostgREST's default maximum rows per request.
+    const identifiers = [];
+    const pageSize = 1000;
+    let offset = 0;
+
+    while (true) {
+      const { data: batch, error: identifiersError } = await supabase
+        .from("portfolio_events")
+        .select("visitor_id, session_id")
+        .not("visitor_id", "is", null)
+        .range(offset, offset + pageSize - 1);
+
+      if (identifiersError) {
+        setTrafficError(identifiersError.message);
+        return;
+      }
+
+      identifiers.push(...(batch || []));
+
+      if (!batch || batch.length < pageSize) {
+        break;
+      }
+
+      offset += pageSize;
+    }
+
+    const uniqueVisitors = new Set(
+      identifiers.map((item) => item.visitor_id).filter(Boolean)
+    ).size;
+
+    const totalSessions = new Set(
+      identifiers.map((item) => item.session_id).filter(Boolean)
+    ).size;
+
+    setTraffic((current) => ({
+      ...current,
+      totalViews: totalViews || 0,
+      uniqueVisitors,
+      totalSessions,
+    }));
+
+    await fetchLiveVisitors();
+  }
+
+  // Fetch and aggregate section_view events.
+  async function fetchSectionVisits() {
+    setSectionVisitsError("");
+
+    const counts = Object.fromEntries(
+      PORTFOLIO_SECTIONS.map((section) => [section.id, 0])
+    );
+
+    const pageSize = 1000;
+    let offset = 0;
+
+    while (true) {
+      const { data: events, error: queryError } = await supabase
+        .from("portfolio_events")
+        .select("metadata")
+        .eq("event_name", "section_view")
+        .range(offset, offset + pageSize - 1);
+
+      if (queryError) {
+        setSectionVisitsError(queryError.message);
+        return;
+      }
+
+      (events || []).forEach((event) => {
+        const section = event.metadata?.section;
+
+        if (section && Object.prototype.hasOwnProperty.call(counts, section)) {
+          counts[section] += 1;
+        }
+      });
+
+      if (!events || events.length < pageSize) {
+        break;
+      }
+
+      offset += pageSize;
+    }
+
+    const results = PORTFOLIO_SECTIONS.map((section) => ({
+      ...section,
+      visits: counts[section.id],
+    }));
+
+    // Sort from most visited to least visited.
+    // Original section order is preserved when counts are equal.
+    results.sort((a, b) => b.visits - a.visits);
+
+    setSectionVisits(results);
+  }
 
   async function fetchAnalytics() {
     setLoading(true);
@@ -229,6 +414,8 @@ export default function AnalyticsPage() {
 
     setData(nextData);
     setLoading(false);
+
+    await Promise.all([fetchTrafficSummary(), fetchSectionVisits()]);
   }
 
   const stats = useMemo(() => {
@@ -350,6 +537,16 @@ export default function AnalyticsPage() {
       ? Math.round((stats.publishedContent / stats.totalContent) * 100)
       : 0;
 
+  // Most Visited Sections calculations.
+  const totalSectionVisits = sectionVisits.reduce(
+    (total, section) => total + section.visits,
+    0
+  );
+
+  const mostVisitedSection = sectionVisits.find(
+    (section) => section.visits > 0
+  );
+
   if (loading) {
     return (
       <div className="flex min-h-[400px] items-center justify-center gap-3 text-sm text-zinc-400">
@@ -383,6 +580,212 @@ export default function AnalyticsPage() {
           Refresh Data
         </button>
       </div>
+
+      {/* Website Traffic */}
+      <SectionCard
+        title="Website Traffic"
+        description="Live activity and visitor statistics from your public portfolio."
+        action={
+          <button
+            onClick={fetchTrafficSummary}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5"
+          >
+            <RefreshCw size={14} />
+            Refresh Traffic
+          </button>
+        }
+      >
+        {trafficError && (
+          <div className="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Unable to load website traffic: {trafficError}
+          </div>
+        )}
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="Live Visitors"
+            value={traffic.liveVisitors}
+            icon={Activity}
+            description="Active sessions in the last 90 seconds"
+          />
+
+          <StatCard
+            label="Total Views"
+            value={traffic.totalViews.toLocaleString()}
+            icon={Eye}
+            description="Recorded page-view events"
+          />
+
+          <StatCard
+            label="Unique Visitors"
+            value={traffic.uniqueVisitors.toLocaleString()}
+            icon={Users}
+            description="Distinct visitor IDs returned by the query"
+          />
+
+          <StatCard
+            label="Total Sessions"
+            value={traffic.totalSessions.toLocaleString()}
+            icon={Monitor}
+            description="Distinct session IDs returned by the query"
+          />
+        </div>
+
+        <div className="mt-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-medium text-white">Live Activity</h3>
+              <p className="mt-1 text-xs text-zinc-500">
+                Sessions that sent a heartbeat within the last 90 seconds.
+              </p>
+            </div>
+
+            <span className="inline-flex items-center gap-2 text-xs text-zinc-500">
+              <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-400" />
+              Updates every 15 seconds
+            </span>
+          </div>
+
+          {traffic.recentActivity.length === 0 ? (
+            <EmptyState message="No active visitors detected. Open the public portfolio in another tab to test live tracking." />
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[560px] text-left text-sm">
+                <thead>
+                  <tr className="border-b border-white/10 text-xs text-zinc-500">
+                    <th className="pb-3 pr-4 font-medium">Visitor</th>
+                    <th className="pb-3 pr-4 font-medium">Page</th>
+                    <th className="pb-3 pr-4 font-medium">Device</th>
+                    <th className="pb-3 font-medium">Last heartbeat</th>
+                  </tr>
+                </thead>
+
+                <tbody className="divide-y divide-white/5">
+                  {traffic.recentActivity.map((visitor) => (
+                    <tr key={visitor.session_id || visitor.visitor_id}>
+                      <td className="py-3 pr-4">
+                        <span className="font-mono text-xs text-zinc-300">
+                          {(visitor.visitor_id || "Unknown").slice(0, 8)}…
+                        </span>
+                      </td>
+
+                      <td className="py-3 pr-4 text-zinc-300">
+                        {visitor.page_path || "/"}
+                      </td>
+
+                      <td className="py-3 pr-4 capitalize text-zinc-400">
+                        {visitor.device_type || "Unknown"}
+                      </td>
+
+                      <td className="py-3 text-xs text-zinc-500">
+                        {visitor.created_at
+                          ? new Date(visitor.created_at).toLocaleTimeString()
+                          : "Unknown"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          {traffic.lastUpdated && (
+            <p className="mt-3 text-right text-[11px] text-zinc-600">
+              Last updated: {new Date(traffic.lastUpdated).toLocaleTimeString()}
+            </p>
+          )}
+        </div>
+      </SectionCard>
+
+      {/* Most Visited Sections */}
+      <SectionCard
+        title="Most Visited Sections"
+        description="Discover which portfolio sections visitors explore the most."
+        action={
+          <button
+            onClick={fetchSectionVisits}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5"
+          >
+            <RefreshCw size={14} />
+            Refresh Sections
+          </button>
+        }
+      >
+        {sectionVisitsError && (
+          <div className="mb-4 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-400">
+            Unable to load section visits: {sectionVisitsError}
+          </div>
+        )}
+
+        <div className="mb-6 grid gap-4 sm:grid-cols-2">
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <p className="text-xs text-zinc-500">Total Section Visits</p>
+            <p className="mt-2 text-3xl font-semibold text-white">
+              {totalSectionVisits.toLocaleString()}
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4">
+            <p className="text-xs text-zinc-500">Most Visited Section</p>
+            <p className="mt-2 text-xl font-semibold text-white">
+              {mostVisitedSection?.label || "No visits yet"}
+            </p>
+
+            {mostVisitedSection && (
+              <p className="mt-1 text-xs text-zinc-500">
+                {mostVisitedSection.visits.toLocaleString()} visits
+              </p>
+            )}
+          </div>
+        </div>
+
+        {totalSectionVisits === 0 ? (
+          <EmptyState message="No section visits recorded yet. Explore your public portfolio to generate analytics." />
+        ) : (
+          <div className="space-y-5">
+            {sectionVisits.map((section, index) => {
+              const percentage =
+                totalSectionVisits > 0
+                  ? (section.visits / totalSectionVisits) * 100
+                  : 0;
+
+              return (
+                <div key={section.id}>
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-medium text-zinc-400">
+                        {String(index + 1).padStart(2, "0")}
+                      </span>
+
+                      <span className="truncate text-sm font-medium text-white">
+                        {section.label}
+                      </span>
+                    </div>
+
+                    <div className="shrink-0 text-right">
+                      <span className="text-sm font-semibold tabular-nums text-white">
+                        {section.visits.toLocaleString()}
+                      </span>
+                      <span className="ml-2 text-xs tabular-nums text-zinc-500">
+                        {percentage.toFixed(1)}%
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="h-2 overflow-hidden rounded-full bg-white/5">
+                    <div
+                      className="h-full rounded-full bg-white/80 transition-all duration-500"
+                      style={{
+                        width: `${percentage}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </SectionCard>
 
       {error && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">

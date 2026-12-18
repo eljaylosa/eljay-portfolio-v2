@@ -15,6 +15,11 @@ import EducationScreen from "./screens/EducationScreen";
 import CertificatesScreen from "./screens/CertificatesScreen";
 import ContactScreen from "./screens/ContactScreen";
 
+import {
+  trackPageView,
+  startSessionHeartbeat,
+} from "../../services/visitorTracking";
+
 import "../../components/experience/experience.css";
 
 const SCREEN_COMPONENTS = {
@@ -67,10 +72,8 @@ function ScreenTransition({ phase, direction }) {
           : "glass-transition glass-idle opacity-0 invisible"
       }`}
     >
-      {/* Dark glass layer */}
       <div className="glass-dark-layer absolute inset-0 bg-[#020817]" />
 
-      {/* Shattered glass pieces */}
       <svg
         className="absolute inset-0 h-full w-full"
         viewBox="0 0 100 100"
@@ -99,7 +102,6 @@ function ScreenTransition({ phase, direction }) {
           />
         ))}
 
-        {/* Crack lines */}
         <g
           className="glass-cracks"
           fill="none"
@@ -120,7 +122,6 @@ function ScreenTransition({ phase, direction }) {
           <path d="M38 64 L35 82 L24 94" />
         </g>
 
-        {/* Sharp highlights */}
         <g
           className="glass-highlights"
           fill="none"
@@ -134,13 +135,10 @@ function ScreenTransition({ phase, direction }) {
         </g>
       </svg>
 
-      {/* Impact flash */}
       <div className="glass-impact absolute inset-0 bg-cyan-100" />
 
-      {/* Center impact glow */}
       <div className="glass-impact-glow absolute left-1/2 top-1/2 h-40 w-40 -translate-x-1/2 -translate-y-1/2 rounded-full bg-cyan-300/30 blur-[90px]" />
 
-      {/* Dark edge vignette */}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_25%,rgba(0,5,18,0.55)_100%)]" />
     </div>
   );
@@ -158,6 +156,18 @@ export default function HomePage() {
 
   const portfolio = usePortfolioData();
 
+  // Initialize visitor tracking once when the portfolio mounts.
+  useEffect(() => {
+    trackPageView();
+
+    const stopHeartbeat = startSessionHeartbeat();
+
+    return () => {
+      stopHeartbeat();
+    };
+  }, []);
+
+  // Handle Escape navigation.
   useEffect(() => {
     function handleEscape(event) {
       if (
@@ -172,7 +182,9 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleEscape);
 
-    return () => window.removeEventListener("keydown", handleEscape);
+    return () => {
+      window.removeEventListener("keydown", handleEscape);
+    };
   }, [introCompleted, activeScreen, returnToMenu, transitioning]);
 
   const ActiveScreen = SCREEN_COMPONENTS[activeScreen];

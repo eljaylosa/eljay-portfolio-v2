@@ -15,6 +15,8 @@ import {
   stopMusic,
 } from "../services/experienceAudio";
 
+import { trackPortfolioEvent } from "../services/visitorTracking";
+
 const ExperienceContext = createContext(null);
 
 const TRANSITION_COVER_DURATION = 320;
@@ -138,6 +140,15 @@ export function ExperienceProvider({ children }) {
 
       const coverTimer = setTimeout(() => {
         setActiveScreen(screenId);
+
+        // Track only when an actual portfolio section is opened.
+        // Menu navigation and hover selections are not counted.
+        if (screenId !== "menu") {
+          trackPortfolioEvent("section_view", screenId, {
+            section: screenId,
+          });
+        }
+
         setTransitionPhase("revealing");
 
         const revealTimer = setTimeout(() => {
@@ -200,7 +211,7 @@ export function ExperienceProvider({ children }) {
     setTransitionDirection("exit");
     setTransitionPhase("covering");
 
-    const coverTimer = window.setTimeout(() => {
+    const coverTimer = setTimeout(() => {
       stopMusic();
 
       setActiveScreen("menu");
@@ -208,7 +219,7 @@ export function ExperienceProvider({ children }) {
 
       setTransitionPhase("revealing");
 
-      const revealTimer = window.setTimeout(() => {
+      const revealTimer = setTimeout(() => {
         setTransitionPhase("idle");
         transitionLock.current = false;
         transitionTimers.current = [];
