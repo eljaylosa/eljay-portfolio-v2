@@ -7,11 +7,9 @@ import {
   GraduationCap,
   MessageSquare,
   Images,
-  TrendingUp,
   RefreshCw,
   LoaderCircle,
   BarChart3,
-  FileText,
   CheckCircle2,
   Clock,
   Inbox,
@@ -179,6 +177,44 @@ function formatDate(date) {
   });
 }
 
+function getInitials(name) {
+  if (!name) return "AV";
+
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+function VisitorAvatar({ identity, displayName }) {
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    setImageError(false);
+  }, [identity?.avatar_url]);
+
+  if (identity?.avatar_url && !imageError) {
+    return (
+      <img
+        src={identity.avatar_url}
+        alt={displayName}
+        onError={() => setImageError(true)}
+        referrerPolicy="no-referrer"
+        className="h-10 w-10 shrink-0 rounded-full border border-white/10 bg-white/5 object-cover"
+      />
+    );
+  }
+
+  return (
+    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-xs font-semibold text-zinc-300">
+      {getInitials(displayName)}
+    </div>
+  );
+}
+
 export default function AnalyticsPage() {
   const [data, setData] = useState({
     projects: [],
@@ -204,7 +240,6 @@ export default function AnalyticsPage() {
 
   const [trafficError, setTrafficError] = useState("");
 
-  // Most Visited Sections
   const [sectionVisits, setSectionVisits] = useState(
     PORTFOLIO_SECTIONS.map((section) => ({
       ...section,
@@ -217,13 +252,16 @@ export default function AnalyticsPage() {
   useEffect(() => {
     fetchAnalytics();
 
-    // Refresh the live visitor list every 15 seconds.
     const interval = window.setInterval(() => {
       fetchLiveVisitors();
     }, 15000);
 
     return () => window.clearInterval(interval);
   }, []);
+
+  // ---------------------------------------------
+  // LIVE VISITORS + GOOGLE IDENTITIES
+  // ---------------------------------------------
 
   async function fetchLiveVisitors() {
     const cutoff = new Date(Date.now() - 90 * 1000).toISOString();
@@ -240,6 +278,7 @@ export default function AnalyticsPage() {
       return;
     }
 
+    // Keep only the latest heartbeat per session.
     const latestBySession = new Map();
 
     (heartbeats || []).forEach((event) => {
@@ -250,15 +289,59 @@ export default function AnalyticsPage() {
       }
     });
 
+    const activeSessions = Array.from(latestBySession.values());
+
+    const visitorIds = [
+      ...new Set(
+        activeSessions.map((visitor) => visitor.visitor_id).filter(Boolean)
+      ),
+    ];
+
+    // Match active visitor IDs with Google identity records.
+    let identityByVisitor = new Map();
+
+    if (visitorIds.length > 0) {
+      const { data: identities, error: identityError } = await supabase
+        .from("visitor_identities")
+        .select("visitor_id, display_name, avatar_url, updated_at")
+        .in("visitor_id", visitorIds)
+        .order("updated_at", { ascending: false });
+
+      if (identityError) {
+        console.warn(
+          "[Analytics] Unable to load visitor identities:",
+          identityError.message
+        );
+      } else {
+        (identities || []).forEach((identity) => {
+          if (
+            identity.visitor_id &&
+            !identityByVisitor.has(identity.visitor_id)
+          ) {
+            identityByVisitor.set(identity.visitor_id, identity);
+          }
+        });
+      }
+    }
+
+    const recentActivity = activeSessions.slice(0, 8).map((visitor) => ({
+      ...visitor,
+      identity: identityByVisitor.get(visitor.visitor_id) || null,
+    }));
+
     setTraffic((current) => ({
       ...current,
       liveVisitors: latestBySession.size,
-      recentActivity: Array.from(latestBySession.values()).slice(0, 8),
+      recentActivity,
       lastUpdated: new Date().toISOString(),
     }));
 
     setTrafficError("");
   }
+
+  // ---------------------------------------------
+  // TRAFFIC SUMMARY
+  // ---------------------------------------------
 
   async function fetchTrafficSummary() {
     setTrafficError("");
@@ -273,8 +356,6 @@ export default function AnalyticsPage() {
       return;
     }
 
-    // Read identifiers in pages so the dashboard is not limited to
-    // Supabase/PostgREST's default maximum rows per request.
     const identifiers = [];
     const pageSize = 1000;
     let offset = 0;
@@ -293,9 +374,7 @@ export default function AnalyticsPage() {
 
       identifiers.push(...(batch || []));
 
-      if (!batch || batch.length < pageSize) {
-        break;
-      }
+      if (!batch || batch.length < pageSize) break;
 
       offset += pageSize;
     }
@@ -318,7 +397,10 @@ export default function AnalyticsPage() {
     await fetchLiveVisitors();
   }
 
-  // Fetch and aggregate section_view events.
+  // ---------------------------------------------
+  // SECTION VISITS
+  // ---------------------------------------------
+
   async function fetchSectionVisits() {
     setSectionVisitsError("");
 
@@ -349,9 +431,7 @@ export default function AnalyticsPage() {
         }
       });
 
-      if (!events || events.length < pageSize) {
-        break;
-      }
+      if (!events || events.length < pageSize) break;
 
       offset += pageSize;
     }
@@ -361,12 +441,14 @@ export default function AnalyticsPage() {
       visits: counts[section.id],
     }));
 
-    // Sort from most visited to least visited.
-    // Original section order is preserved when counts are equal.
     results.sort((a, b) => b.visits - a.visits);
 
     setSectionVisits(results);
   }
+
+  // ---------------------------------------------
+  // FETCH ALL ANALYTICS
+  // ---------------------------------------------
 
   async function fetchAnalytics() {
     setLoading(true);
@@ -406,7 +488,15 @@ export default function AnalyticsPage() {
       );
     }
 
-    const nextData = { ...data };
+    const nextData = {
+      projects: [],
+      skills: [],
+      certificates: [],
+      experiences: [],
+      education: [],
+      messages: [],
+      media: [],
+    };
 
     results.forEach(({ key, records }) => {
       nextData[key] = records;
@@ -417,6 +507,10 @@ export default function AnalyticsPage() {
 
     await Promise.all([fetchTrafficSummary(), fetchSectionVisits()]);
   }
+
+  // ---------------------------------------------
+  // MAIN STATISTICS
+  // ---------------------------------------------
 
   const stats = useMemo(() => {
     const publishedProjects = data.projects.filter(
@@ -467,6 +561,10 @@ export default function AnalyticsPage() {
       draftContent: Math.max(totalContent - publishedContent, 0),
     };
   }, [data]);
+
+  // ---------------------------------------------
+  // MESSAGE TRENDS
+  // ---------------------------------------------
 
   const messageTrends = useMemo(() => {
     const now = new Date();
@@ -537,7 +635,6 @@ export default function AnalyticsPage() {
       ? Math.round((stats.publishedContent / stats.totalContent) * 100)
       : 0;
 
-  // Most Visited Sections calculations.
   const totalSectionVisits = sectionVisits.reduce(
     (total, section) => total + section.visits,
     0
@@ -546,6 +643,14 @@ export default function AnalyticsPage() {
   const mostVisitedSection = sectionVisits.find(
     (section) => section.visits > 0
   );
+
+  const archivedMessages = data.messages.filter(
+    (item) => item.status === "archived"
+  ).length;
+
+  const readMessages = data.messages.filter(
+    (item) => item.status === "read"
+  ).length;
 
   if (loading) {
     return (
@@ -558,7 +663,7 @@ export default function AnalyticsPage() {
 
   return (
     <div className="space-y-7 text-white">
-      {/* Header */}
+      {/* HEADER */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
@@ -581,7 +686,7 @@ export default function AnalyticsPage() {
         </button>
       </div>
 
-      {/* Website Traffic */}
+      {/* WEBSITE TRAFFIC */}
       <SectionCard
         title="Website Traffic"
         description="Live activity and visitor statistics from your public portfolio."
@@ -603,7 +708,7 @@ export default function AnalyticsPage() {
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
-            label="Live Visitors"
+            label="Live Sessions"
             value={traffic.liveVisitors}
             icon={Activity}
             description="Active sessions in the last 90 seconds"
@@ -620,23 +725,25 @@ export default function AnalyticsPage() {
             label="Unique Visitors"
             value={traffic.uniqueVisitors.toLocaleString()}
             icon={Users}
-            description="Distinct visitor IDs returned by the query"
+            description="Distinct browser visitor IDs"
           />
 
           <StatCard
             label="Total Sessions"
             value={traffic.totalSessions.toLocaleString()}
             icon={Monitor}
-            description="Distinct session IDs returned by the query"
+            description="Distinct session IDs"
           />
         </div>
 
+        {/* LIVE ACTIVITY */}
         <div className="mt-6">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-medium text-white">Live Activity</h3>
               <p className="mt-1 text-xs text-zinc-500">
-                Sessions that sent a heartbeat within the last 90 seconds.
+                Active sessions with their visitor identity and current
+                activity.
               </p>
             </div>
 
@@ -650,7 +757,7 @@ export default function AnalyticsPage() {
             <EmptyState message="No active visitors detected. Open the public portfolio in another tab to test live tracking." />
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[560px] text-left text-sm">
+              <table className="w-full min-w-[650px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-white/10 text-xs text-zinc-500">
                     <th className="pb-3 pr-4 font-medium">Visitor</th>
@@ -661,29 +768,75 @@ export default function AnalyticsPage() {
                 </thead>
 
                 <tbody className="divide-y divide-white/5">
-                  {traffic.recentActivity.map((visitor) => (
-                    <tr key={visitor.session_id || visitor.visitor_id}>
-                      <td className="py-3 pr-4">
-                        <span className="font-mono text-xs text-zinc-300">
-                          {(visitor.visitor_id || "Unknown").slice(0, 8)}…
-                        </span>
-                      </td>
+                  {traffic.recentActivity.map((visitor) => {
+                    const identity = visitor.identity;
+                    const displayName =
+                      identity?.display_name || "Anonymous Visitor";
 
-                      <td className="py-3 pr-4 text-zinc-300">
-                        {visitor.page_path || "/"}
-                      </td>
+                    return (
+                      <tr
+                        key={visitor.session_id || visitor.visitor_id}
+                        className="transition hover:bg-white/[0.02]"
+                      >
+                        {/* VISITOR */}
+                        <td className="py-4 pr-4">
+                          <div className="flex min-w-0 items-center gap-3">
+                            <VisitorAvatar
+                              identity={identity}
+                              displayName={displayName}
+                            />
 
-                      <td className="py-3 pr-4 capitalize text-zinc-400">
-                        {visitor.device_type || "Unknown"}
-                      </td>
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate text-sm font-medium text-white">
+                                  {displayName}
+                                </p>
 
-                      <td className="py-3 text-xs text-zinc-500">
-                        {visitor.created_at
-                          ? new Date(visitor.created_at).toLocaleTimeString()
-                          : "Unknown"}
-                      </td>
-                    </tr>
-                  ))}
+                                {identity && (
+                                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-medium text-emerald-400">
+                                    Google
+                                  </span>
+                                )}
+                              </div>
+
+                              <p className="mt-1 font-mono text-[10px] text-zinc-500">
+                                {(visitor.visitor_id || "Unknown").slice(0, 8)}…
+                              </p>
+                            </div>
+                          </div>
+                        </td>
+
+                        {/* PAGE */}
+                        <td className="py-4 pr-4">
+                          <span className="rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1.5 text-xs text-zinc-300">
+                            {visitor.page_path || "/"}
+                          </span>
+                        </td>
+
+                        {/* DEVICE */}
+                        <td className="py-4 pr-4">
+                          <span className="capitalize text-zinc-400">
+                            {visitor.device_type || "Unknown"}
+                          </span>
+                        </td>
+
+                        {/* LAST HEARTBEAT */}
+                        <td className="py-4">
+                          <div className="flex items-center gap-2">
+                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+
+                            <span className="text-xs text-zinc-400">
+                              {visitor.created_at
+                                ? new Date(
+                                    visitor.created_at
+                                  ).toLocaleTimeString()
+                                : "Unknown"}
+                            </span>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -697,7 +850,7 @@ export default function AnalyticsPage() {
         </div>
       </SectionCard>
 
-      {/* Most Visited Sections */}
+      {/* MOST VISITED SECTIONS */}
       <SectionCard
         title="Most Visited Sections"
         description="Discover which portfolio sections visitors explore the most."
@@ -775,9 +928,7 @@ export default function AnalyticsPage() {
                   <div className="h-2 overflow-hidden rounded-full bg-white/5">
                     <div
                       className="h-full rounded-full bg-white/80 transition-all duration-500"
-                      style={{
-                        width: `${percentage}%`,
-                      }}
+                      style={{ width: `${percentage}%` }}
                     />
                   </div>
                 </div>
@@ -797,7 +948,7 @@ export default function AnalyticsPage() {
         </div>
       )}
 
-      {/* Main Stats */}
+      {/* MAIN STATS */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Total Projects"
@@ -828,7 +979,7 @@ export default function AnalyticsPage() {
         />
       </div>
 
-      {/* Secondary Stats */}
+      {/* SECONDARY STATS */}
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Experiences"
@@ -859,7 +1010,7 @@ export default function AnalyticsPage() {
         />
       </div>
 
-      {/* Charts */}
+      {/* CHARTS */}
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard
           title="Message Activity"
@@ -879,7 +1030,7 @@ export default function AnalyticsPage() {
         </SectionCard>
       </div>
 
-      {/* Publishing Overview */}
+      {/* PUBLISHING OVERVIEW */}
       <div className="grid gap-5 xl:grid-cols-2">
         <SectionCard
           title="Publishing Overview"
@@ -951,15 +1102,12 @@ export default function AnalyticsPage() {
               },
               {
                 label: "Archived",
-                value: data.messages.filter(
-                  (item) => item.status === "archived"
-                ).length,
+                value: archivedMessages,
                 color: "bg-amber-400",
               },
               {
                 label: "Read",
-                value: data.messages.filter((item) => item.status === "read")
-                  .length,
+                value: readMessages,
                 color: "bg-zinc-400",
               },
             ].map((item) => (
@@ -989,7 +1137,7 @@ export default function AnalyticsPage() {
         </SectionCard>
       </div>
 
-      {/* Recent Messages */}
+      {/* RECENT MESSAGES */}
       <SectionCard
         title="Recent Messages"
         description="The latest inquiries received through your portfolio."
@@ -1043,7 +1191,7 @@ export default function AnalyticsPage() {
         )}
       </SectionCard>
 
-      {/* Footer */}
+      {/* FOOTER */}
       <div className="flex flex-col justify-between gap-2 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row">
         <p>ELJAY STUDIO · Analytics</p>
         <p>Data is retrieved directly from your Supabase database.</p>

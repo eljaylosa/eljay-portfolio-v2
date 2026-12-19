@@ -43,7 +43,6 @@ const SECTIONS = [
   "contact",
 ];
 
-
 function formatDate(date) {
   if (!date) return "Unknown";
 
@@ -320,7 +319,6 @@ function VisitorDetailsModal({
 }) {
   const [copied, setCopied] = useState(false);
 
-  // Lock background scrolling while the profile is open.
   useEffect(() => {
     if (!visitorId) return;
 
@@ -342,7 +340,6 @@ function VisitorDetailsModal({
     };
   }, [visitorId]);
 
-  // Allow Escape to close the profile.
   useEffect(() => {
     if (!visitorId) return;
 
@@ -385,7 +382,6 @@ function VisitorDetailsModal({
           className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col rounded-2xl border border-white/10 bg-[#101012] shadow-2xl sm:min-h-[calc(100dvh-3rem)]"
           onClick={(event) => event.stopPropagation()}
         >
-          {/* Modal Header */}
           <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-[#101012] px-5 py-5 sm:px-7">
             <div className="min-w-0">
               <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -473,7 +469,6 @@ function VisitorDetailsModal({
             </div>
           </div>
 
-          {/* Profile Content */}
           <div className="flex-1 p-5 sm:p-7">
             {loading ? (
               <div className="flex min-h-[350px] items-center justify-center gap-3 text-sm text-zinc-400">
@@ -493,7 +488,6 @@ function VisitorDetailsModal({
               </div>
             ) : details ? (
               <div className="space-y-7">
-                {/* Visitor Overview */}
                 <section>
                   <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
                     <div>
@@ -546,7 +540,6 @@ function VisitorDetailsModal({
                   </div>
                 </section>
 
-                {/* First and Last Seen */}
                 <section className="grid gap-3 sm:grid-cols-2">
                   <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
                     <div className="flex items-center gap-2 text-xs text-zinc-500">
@@ -575,7 +568,6 @@ function VisitorDetailsModal({
                   </div>
                 </section>
 
-                {/* Explored Sections */}
                 <section>
                   <h3 className="mb-3 text-sm font-semibold text-white">
                     Explored Sections
@@ -599,7 +591,6 @@ function VisitorDetailsModal({
                   )}
                 </section>
 
-                {/* Browsing Timeline */}
                 <section>
                   <div className="mb-4">
                     <h3 className="text-sm font-semibold text-white">
@@ -711,7 +702,6 @@ function VisitorDetailsModal({
                   )}
                 </section>
 
-                {/* Privacy Notice */}
                 <p className="border-t border-white/10 pt-4 text-[11px] leading-relaxed text-zinc-600">
                   Visitor activity is grouped by browser visitor ID. A Google
                   display name and profile picture appear only when the visitor
@@ -724,7 +714,6 @@ function VisitorDetailsModal({
             ) : null}
           </div>
 
-          {/* Modal Footer */}
           <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#101012] px-5 py-4 sm:px-7">
             <p className="text-[10px] text-zinc-600">
               ELJAY STUDIO · ANONYMOUS VISITOR DETAILS
@@ -755,6 +744,8 @@ function VisitorGroupCard({
   expanded,
   onToggle,
   onOpenDetails,
+  onDelete,
+  deleting,
 }) {
   const visitor = stats[group.visitorId] || {};
   const latestEvent = group.events[0];
@@ -847,7 +838,6 @@ function VisitorGroupCard({
           </div>
         </div>
 
-        {/* Visitor Metadata */}
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/5 pt-3 text-[11px] text-zinc-500">
           <span className="inline-flex items-center gap-1.5">
             <DeviceIcon device={latestEvent.device_type} />
@@ -887,36 +877,56 @@ function VisitorGroupCard({
           </div>
         )}
 
-        {/* Expand Controls */}
+        {/* Expand and Delete Controls */}
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              onClick={onToggle}
+              className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white"
+            >
+              {expanded ? (
+                <>
+                  <ChevronUp size={14} />
+                  Hide Activity
+                </>
+              ) : (
+                <>
+                  <ChevronDown size={14} />
+                  View {group.events.length} Activities
+                </>
+              )}
+            </button>
+
+            <button
+              onClick={() => onOpenDetails(group.visitorId)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-400 transition hover:bg-white/5 hover:text-white"
+            >
+              Full Visitor Profile
+              <ArrowUpRight size={14} />
+            </button>
+          </div>
+
           <button
-            onClick={onToggle}
-            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white"
+            onClick={onDelete}
+            disabled={deleting}
+            title="Delete this visitor's activity history"
+            className="inline-flex items-center gap-2 rounded-lg border border-red-500/20 bg-red-500/[0.06] px-3 py-2 text-xs text-red-400 transition hover:border-red-500/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {expanded ? (
+            {deleting ? (
               <>
-                <ChevronUp size={14} />
-                Hide Activity
+                <LoaderCircle size={13} className="animate-spin" />
+                Deleting...
               </>
             ) : (
               <>
-                <ChevronDown size={14} />
-                View {group.events.length} Activities
+                <Trash2 size={13} />
+                Delete Visitor
               </>
             )}
-          </button>
-
-          <button
-            onClick={() => onOpenDetails(group.visitorId)}
-            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 transition hover:text-white"
-          >
-            Full Visitor Profile
-            <ArrowUpRight size={14} />
           </button>
         </div>
       </div>
 
-      {/* Expandable Activity List */}
       {expanded && (
         <div className="border-t border-white/10 bg-black/20 p-4 sm:p-5">
           <div className="mb-4 flex items-center justify-between gap-3">
@@ -1036,6 +1046,11 @@ export default function ViewHistoryPage() {
   const [clearingHistory, setClearingHistory] = useState(false);
   const [clearHistoryError, setClearHistoryError] = useState("");
   const [clearHistorySuccess, setClearHistorySuccess] = useState("");
+
+  // Individual Visitor Deletion
+  const [deletingVisitorId, setDeletingVisitorId] = useState(null);
+  const [deleteVisitorError, setDeleteVisitorError] = useState("");
+  const [deleteVisitorSuccess, setDeleteVisitorSuccess] = useState("");
 
   const filteredEvents = useMemo(() => {
     return events;
@@ -1529,9 +1544,10 @@ export default function ViewHistoryPage() {
   }, [selectedVisitorId, detailsRefreshKey]);
 
   function handleRefresh() {
-    if (loading || clearingHistory) return;
+    if (loading || clearingHistory || deletingVisitorId) return;
 
     setClearHistorySuccess("");
+    setDeleteVisitorSuccess("");
     setRefreshing(true);
   }
 
@@ -1571,13 +1587,86 @@ export default function ViewHistoryPage() {
     }));
   }
 
+  // Delete all activity belonging to one visitor.
+  // Google identity records are intentionally preserved.
+  async function handleDeleteVisitor(visitorId) {
+    if (!visitorId || deletingVisitorId || clearingHistory) return;
+
+    const identity = visitorIdentities[visitorId];
+    const visitorName = identity?.display_name || "this anonymous visitor";
+
+    const confirmed = window.confirm(
+      `Delete all recorded activity for ${visitorName}?\n\n` +
+        `This will permanently remove every activity record associated with this Visitor ID.\n\n` +
+        `Google identity information will be preserved.`
+    );
+
+    if (!confirmed) return;
+
+    setDeletingVisitorId(visitorId);
+    setDeleteVisitorError("");
+    setDeleteVisitorSuccess("");
+    setClearHistorySuccess("");
+
+    try {
+      const { error: deleteError } = await supabase
+        .from("portfolio_events")
+        .delete()
+        .eq("visitor_id", visitorId)
+        .not("id", "is", null);
+
+      if (deleteError) throw deleteError;
+
+      // Remove this visitor's activity from the current view.
+      setEvents((current) =>
+        current.filter((event) => event.visitor_id !== visitorId)
+      );
+
+      setVisitorStats((current) => {
+        const updated = { ...current };
+        delete updated[visitorId];
+        return updated;
+      });
+
+      setExpandedVisitors((current) => {
+        const updated = { ...current };
+        delete updated[visitorId];
+        return updated;
+      });
+
+      // Close the visitor details modal if it belongs to this visitor.
+      if (selectedVisitorId === visitorId) {
+        setSelectedVisitorId(null);
+        setVisitorDetails(null);
+        setDetailsError("");
+        setDetailsLoading(false);
+        setDetailsRefreshing(false);
+      }
+
+      setDeleteVisitorSuccess(
+        `Activity history for ${visitorName} has been deleted. Google identity information was preserved.`
+      );
+    } catch (deleteError) {
+      console.error("[Delete Visitor History]", deleteError);
+
+      setDeleteVisitorError(
+        deleteError.message ||
+          "Unable to delete this visitor's history. Check your database permissions."
+      );
+    } finally {
+      setDeletingVisitorId(null);
+    }
+  }
+
   // Clear all visitor activity while preserving visitor identities.
   async function handleClearHistory() {
-    if (clearingHistory) return;
+    if (clearingHistory || deletingVisitorId) return;
 
     setClearingHistory(true);
     setClearHistoryError("");
     setClearHistorySuccess("");
+    setDeleteVisitorError("");
+    setDeleteVisitorSuccess("");
 
     try {
       const { error: deleteError } = await supabase
@@ -1587,20 +1676,17 @@ export default function ViewHistoryPage() {
 
       if (deleteError) throw deleteError;
 
-      // Clear the current activity data.
       setEvents([]);
       setVisitorStats({});
       setExpandedVisitors({});
       setPage(0);
 
-      // Close any currently open visitor profile.
       setSelectedVisitorId(null);
       setVisitorDetails(null);
       setDetailsError("");
       setDetailsLoading(false);
       setDetailsRefreshing(false);
 
-      // Reset filters and search so the refreshed history is predictable.
       setEventFilter("all");
       setSectionFilter("all");
       setDeviceFilter("all");
@@ -1612,7 +1698,6 @@ export default function ViewHistoryPage() {
         "Visitor activity history has been cleared. Google visitor identities were preserved."
       );
 
-      // Trigger a fresh history query.
       setRefreshing(true);
     } catch (clearError) {
       console.error("[Clear Visitor History]", clearError);
@@ -1665,9 +1750,16 @@ export default function ViewHistoryPage() {
             onClick={() => {
               setClearHistoryError("");
               setClearHistorySuccess("");
+              setDeleteVisitorError("");
+              setDeleteVisitorSuccess("");
               setShowClearConfirmation(true);
             }}
-            disabled={loading || refreshing || clearingHistory}
+            disabled={
+              loading ||
+              refreshing ||
+              clearingHistory ||
+              Boolean(deletingVisitorId)
+            }
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-2.5 text-sm text-red-400 transition hover:border-red-500/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
           >
             <Trash2 size={16} />
@@ -1676,7 +1768,12 @@ export default function ViewHistoryPage() {
 
           <button
             onClick={handleRefresh}
-            disabled={loading || refreshing || clearingHistory}
+            disabled={
+              loading ||
+              refreshing ||
+              clearingHistory ||
+              Boolean(deletingVisitorId)
+            }
             className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
@@ -1698,6 +1795,32 @@ export default function ViewHistoryPage() {
           <button
             onClick={() => setClearHistorySuccess("")}
             className="text-xs text-emerald-400/70 transition hover:text-emerald-300"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {deleteVisitorError && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3">
+          <p className="text-sm text-red-400">{deleteVisitorError}</p>
+
+          <button
+            onClick={() => setDeleteVisitorError("")}
+            className="shrink-0 text-xs text-red-400/70 transition hover:text-red-300"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {deleteVisitorSuccess && (
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
+          <p className="text-sm text-emerald-400">{deleteVisitorSuccess}</p>
+
+          <button
+            onClick={() => setDeleteVisitorSuccess("")}
+            className="shrink-0 text-xs text-emerald-400/70 transition hover:text-emerald-300"
           >
             Dismiss
           </button>
@@ -1863,6 +1986,8 @@ export default function ViewHistoryPage() {
                   expanded={Boolean(expandedVisitors[group.visitorId])}
                   onToggle={() => toggleVisitor(group.visitorId)}
                   onOpenDetails={openVisitorDetails}
+                  onDelete={() => handleDeleteVisitor(group.visitorId)}
+                  deleting={deletingVisitorId === group.visitorId}
                 />
               ))}
             </div>
