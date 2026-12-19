@@ -1,3 +1,4 @@
+import { createPortal } from "react-dom";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../../services/supabase";
 
@@ -228,7 +229,7 @@ export default function MusicPlayer() {
     const deltaY = event.clientY - drag.pointerY;
 
     const rect = drag.initialRect;
-    const padding = 16;
+    const padding = 12;
 
     const minDeltaX = padding - rect.left;
     const maxDeltaX = window.innerWidth - padding - rect.right;
@@ -304,11 +305,12 @@ export default function MusicPlayer() {
     setIsHidden(false);
   };
 
-  return (
+  // PORTAL: RENDER OUTSIDE MAIN MENU TO AVOID OVERFLOW CLIPPING
+  return createPortal(
     <>
-      {/* MINIMIZED VINYL */}
+      {/* MINIMIZED VINYL - PERMANENT VIEWPORT POSITION */}
       <div
-        className={`fixed bottom-7 right-7 z-[150] sm:bottom-10 sm:right-10 ${
+        className={`fixed bottom-3 right-3 z-[9999] sm:bottom-6 sm:right-6 lg:bottom-8 lg:right-8 ${
           showMiniVinyl && isHidden
             ? "pointer-events-auto visible"
             : "pointer-events-none invisible"
@@ -320,7 +322,7 @@ export default function MusicPlayer() {
           aria-label="Restore music player"
           title="Restore music player"
           tabIndex={showMiniVinyl && isHidden ? 0 : -1}
-          className={`grid size-[112px] place-items-center rounded-full border border-cyan-200/40 bg-[#061329]/90 shadow-[0_0_35px_rgba(0,180,255,0.3)] backdrop-blur-2xl transition-[opacity,transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 hover:border-cyan-200/70 hover:shadow-[0_0_45px_rgba(0,190,255,0.4)] ${
+          className={`grid size-[76px] sm:size-[96px] lg:size-[112px] place-items-center rounded-full border border-cyan-200/40 bg-[#061329]/90 shadow-[0_0_35px_rgba(0,180,255,0.3)] backdrop-blur-2xl transition-[opacity,transform,box-shadow,border-color] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] hover:scale-105 hover:border-cyan-200/70 hover:shadow-[0_0_45px_rgba(0,190,255,0.4)] ${
             showMiniVinyl && isHidden
               ? "scale-100 opacity-100"
               : "scale-90 opacity-0"
@@ -328,12 +330,12 @@ export default function MusicPlayer() {
         >
           {/* VINYL DISC */}
           <div
-            className={`relative grid size-[98px] place-items-center rounded-full border border-white/10 bg-[repeating-radial-gradient(circle,#101827_0px,#101827_2px,#263449_3px,#101827_5px)] shadow-inner ${
+            className={`relative grid size-[66px] sm:size-[86px] lg:size-[98px] place-items-center rounded-full border border-white/10 bg-[repeating-radial-gradient(circle,#101827_0px,#101827_2px,#263449_3px,#101827_5px)] shadow-inner ${
               isPlaying ? "animate-spin" : ""
             }`}
             style={{ animationDuration: "4s" }}
           >
-            <div className="relative size-[76px] overflow-hidden rounded-full border-2 border-[#0b172b] bg-[#10243a] shadow-[0_0_18px_rgba(34,211,238,0.25)]">
+            <div className="relative size-[50px] sm:size-[66px] lg:size-[76px] overflow-hidden rounded-full border-2 border-[#0b172b] bg-[#10243a] shadow-[0_0_18px_rgba(34,211,238,0.25)]">
               {currentTrack?.cover_url ? (
                 <img
                   src={currentTrack.cover_url}
@@ -363,7 +365,7 @@ export default function MusicPlayer() {
       {/* EXPANDED PLAYER WINDOW */}
       <div
         aria-hidden={isHidden}
-        className={`music-player-position fixed bottom-7 right-7 z-[150] origin-bottom-right sm:bottom-10 sm:right-10 ${
+        className={`music-player-position fixed bottom-3 right-3 z-[9998] origin-bottom-right sm:bottom-6 sm:right-6 lg:bottom-8 lg:right-8 ${
           isHidden ? "pointer-events-none" : "pointer-events-auto"
         }`}
         style={{
@@ -374,7 +376,7 @@ export default function MusicPlayer() {
         }}
       >
         <div
-          className={`relative w-[min(440px,calc(100vw-2rem))] origin-bottom-right overflow-visible transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+          className={`relative w-[min(360px,calc(100vw-1.5rem))] sm:w-[min(400px,calc(100vw-3rem))] lg:w-[min(440px,calc(100vw-4rem))] origin-bottom-right overflow-visible transition-[opacity,transform] duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
             isHidden
               ? "pointer-events-none scale-95 opacity-0"
               : "scale-100 opacity-100"
@@ -386,7 +388,7 @@ export default function MusicPlayer() {
         >
           {/* PLAYLIST PANEL */}
           <div
-            className={`absolute bottom-full right-0 mb-4 w-full origin-bottom overflow-hidden rounded-2xl border border-cyan-300/30 bg-[#061329]/85 text-[#EDF6FF] shadow-[0_0_50px_rgba(0,130,255,0.25)] backdrop-blur-2xl transition-[opacity,transform,visibility] duration-300 ${
+            className={`absolute bottom-full right-0 mb-3 sm:mb-4 w-full origin-bottom overflow-hidden rounded-2xl border border-cyan-300/30 bg-[#061329]/85 text-[#EDF6FF] shadow-[0_0_50px_rgba(0,130,255,0.25)] backdrop-blur-2xl transition-[opacity,transform,visibility] duration-300 ${
               isOpen && !isHidden
                 ? "visible translate-y-0 scale-100 opacity-100"
                 : "pointer-events-none invisible translate-y-3 scale-[0.97] opacity-0"
@@ -399,7 +401,7 @@ export default function MusicPlayer() {
             aria-hidden={!isOpen || isHidden}
           >
             {/* PLAYLIST HEADER */}
-            <div className="flex items-center justify-between border-b border-white/[0.07] px-5 py-4">
+            <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-3 sm:px-5 sm:py-4">
               <div>
                 <div className="flex items-center gap-2">
                   <span className="size-1.5 rounded-full bg-cyan-300 shadow-[0_0_8px_#67e8f9]" />
@@ -425,7 +427,7 @@ export default function MusicPlayer() {
             </div>
 
             {/* TRACK LIST */}
-            <div className="max-h-80 space-y-1 overflow-y-auto p-3">
+            <div className="max-h-[min(45svh,320px)] space-y-1 overflow-y-auto p-2 sm:p-3">
               {loading && (
                 <div className="py-10 text-center">
                   <div className="mx-auto mb-3 size-5 animate-spin rounded-full border-2 border-cyan-300/20 border-t-cyan-300" />
@@ -531,7 +533,7 @@ export default function MusicPlayer() {
 
           {/* COPYRIGHT NOTICE */}
           <div
-            className={`absolute bottom-full right-0 mb-4 w-full origin-bottom-right overflow-hidden rounded-xl border border-cyan-300/30 bg-[#061329]/85 shadow-[0_0_35px_rgba(0,130,255,0.2)] backdrop-blur-2xl transition-[opacity,transform,visibility] duration-300 ${
+            className={`absolute bottom-full right-0 mb-3 sm:mb-4 w-full origin-bottom-right overflow-hidden rounded-xl border border-cyan-300/30 bg-[#061329]/85 shadow-[0_0_35px_rgba(0,130,255,0.2)] backdrop-blur-2xl transition-[opacity,transform,visibility] duration-300 ${
               isNoticeOpen && !isHidden
                 ? "visible translate-y-0 scale-100 opacity-100"
                 : "pointer-events-none invisible translate-y-3 scale-[0.97] opacity-0"
@@ -575,7 +577,7 @@ export default function MusicPlayer() {
 
           {/* MAIN GLASS PLAYER CARD */}
           <div
-            className="relative isolate w-full overflow-hidden rounded-2xl border border-cyan-200/35 bg-[#061329]/80 p-4 text-[#EDF6FF] shadow-[0_0_45px_rgba(0,130,255,0.24)] backdrop-blur-2xl sm:p-5"
+            className="relative isolate w-full overflow-hidden rounded-2xl border border-cyan-200/35 bg-[#061329]/80 p-3 text-[#EDF6FF] shadow-[0_0_45px_rgba(0,130,255,0.24)] backdrop-blur-2xl sm:p-4 lg:p-5"
             style={{
               WebkitBackdropFilter: "blur(24px) saturate(160%)",
               backdropFilter: "blur(24px) saturate(160%)",
@@ -595,7 +597,7 @@ export default function MusicPlayer() {
               onPointerMove={handleDragMove}
               onPointerUp={handleDragEnd}
               onPointerCancel={handleDragEnd}
-              className="relative mb-5 flex cursor-grab touch-none items-center justify-between active:cursor-grabbing"
+              className="relative mb-3 flex cursor-grab touch-none items-center justify-between active:cursor-grabbing sm:mb-5"
               title="Drag to move music player"
             >
               <div className="flex items-center gap-2.5">
@@ -668,7 +670,7 @@ export default function MusicPlayer() {
             </div>
 
             {/* PLAYER CONTENT */}
-            <div className="relative flex items-center gap-5 sm:gap-6">
+            <div className="relative flex items-center gap-3 sm:gap-5 lg:gap-6">
               {/* LARGE VINYL */}
               <button
                 type="button"
@@ -679,15 +681,15 @@ export default function MusicPlayer() {
                 onPointerDown={(event) => event.stopPropagation()}
                 aria-label="Open music library"
                 aria-expanded={isOpen}
-                className="group relative grid size-[116px] shrink-0 place-items-center rounded-full border border-cyan-200/30 bg-[#08172c]/85 shadow-[0_0_25px_rgba(0,170,255,0.15)] backdrop-blur-xl transition duration-300 hover:scale-105 hover:border-cyan-200/60 hover:shadow-[0_0_35px_rgba(0,190,255,0.25)] sm:size-[136px]"
+                className="group relative grid size-[76px] shrink-0 place-items-center rounded-full border border-cyan-200/30 bg-[#08172c]/85 shadow-[0_0_25px_rgba(0,170,255,0.15)] backdrop-blur-xl transition duration-300 hover:scale-105 hover:border-cyan-200/60 hover:shadow-[0_0_35px_rgba(0,190,255,0.25)] sm:size-[100px] lg:size-[136px]"
               >
                 <div
-                  className={`relative grid size-[104px] place-items-center rounded-full border border-white/10 bg-[repeating-radial-gradient(circle,#101827_0px,#101827_2px,#263449_3px,#101827_5px)] shadow-inner sm:size-[122px] ${
+                  className={`relative grid size-[66px] sm:size-[90px] lg:size-[122px] place-items-center rounded-full border border-white/10 bg-[repeating-radial-gradient(circle,#101827_0px,#101827_2px,#263449_3px,#101827_5px)] shadow-inner ${
                     isPlaying ? "animate-spin" : ""
                   }`}
                   style={{ animationDuration: "4s" }}
                 >
-                  <div className="relative size-[65px] overflow-hidden rounded-full border-2 border-[#0b172b] bg-[#10243a] shadow-[0_0_15px_rgba(34,211,238,0.25)] sm:size-[78px]">
+                  <div className="relative size-[42px] sm:size-[58px] lg:size-[78px] overflow-hidden rounded-full border-2 border-[#0b172b] bg-[#10243a] shadow-[0_0_15px_rgba(34,211,238,0.25)]">
                     {currentTrack?.cover_url ? (
                       <img
                         src={currentTrack.cover_url}
@@ -715,7 +717,7 @@ export default function MusicPlayer() {
                   ELJAY STUDIO / AUDIO
                 </p>
 
-                <h3 className="truncate text-base font-bold tracking-wide text-white sm:text-lg">
+                <h3 className="truncate text-sm font-bold tracking-wide text-white sm:text-base lg:text-lg">
                   {currentTrack?.title ||
                     (loading ? "Loading..." : "No track selected")}
                 </h3>
@@ -728,7 +730,7 @@ export default function MusicPlayer() {
                 </p>
 
                 {/* PLAYBACK CONTROLS */}
-                <div className="mt-5 flex items-center gap-4">
+                <div className="mt-3 flex items-center gap-3 sm:mt-5 sm:gap-4">
                   <button
                     type="button"
                     onClick={previousTrack}
@@ -744,7 +746,7 @@ export default function MusicPlayer() {
                     onClick={toggleMusicPlayback}
                     disabled={tracks.length === 0}
                     aria-label={isPlaying ? "Pause music" : "Play music"}
-                    className="grid size-10 place-items-center rounded-full border border-cyan-200/60 bg-cyan-300/15 text-sm text-cyan-100 shadow-[0_0_15px_rgba(34,211,238,0.12)] transition hover:border-cyan-200 hover:bg-cyan-300/25 disabled:cursor-not-allowed disabled:opacity-30"
+                    className="grid size-9 place-items-center rounded-full border border-cyan-200/60 bg-cyan-300/15 text-sm text-cyan-100 shadow-[0_0_15px_rgba(34,211,238,0.12)] transition hover:border-cyan-200 hover:bg-cyan-300/25 disabled:cursor-not-allowed disabled:opacity-30 sm:size-10"
                   >
                     {isPlaying ? "Ⅱ" : "▶"}
                   </button>
@@ -763,7 +765,7 @@ export default function MusicPlayer() {
             </div>
 
             {/* PROGRESS BAR */}
-            <div className="relative mt-5">
+            <div className="relative mt-4 sm:mt-5">
               <input
                 type="range"
                 min="0"
@@ -809,6 +811,7 @@ export default function MusicPlayer() {
           </div>
         </div>
       </div>
-    </>
+    </>,
+    document.body
   );
 }

@@ -19,19 +19,23 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
       aria-current={active ? "page" : undefined}
       aria-label={`${screen.number} ${screen.label}`}
       className="
-        group relative z-0 flex h-[48px] w-full shrink-0
-        items-center overflow-visible text-left
-        focus-visible:outline-none focus-visible:ring-2
-        focus-visible:ring-cyan-300
-        sm:h-[52px] lg:h-[56px]
+        group relative z-0 flex min-h-[48px] h-[48px] w-full
+        shrink-0 touch-manipulation items-center
+        overflow-visible text-left
+        focus-visible:outline-none
+        focus-visible:ring-2 focus-visible:ring-cyan-300
+        focus-visible:ring-offset-2
+        focus-visible:ring-offset-[#030817]
+        sm:h-[52px] sm:min-h-[52px]
+        lg:h-[56px] lg:min-h-[56px]
         lg:hover:z-20
       "
     >
       {/* 3D VISUAL WRAPPER */}
       <span
         className={`
-          pointer-events-none relative isolate flex h-full w-full
-          items-center overflow-visible
+          pointer-events-none relative isolate flex
+          h-full w-full items-center overflow-visible
           [transform-style:preserve-3d]
           lg:skew-x-[-12deg]
           transition-all duration-500 ease-out
@@ -39,7 +43,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
           ${
             active
               ? "z-10 lg:scale-[1.04] lg:translate-z-[35px]"
-              : "group-hover:scale-[1.03]"
+              : "lg:group-hover:scale-[1.03]"
           }
         `}
       >
@@ -53,7 +57,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             ${
               active
                 ? "scale-x-100 bg-gradient-to-r from-blue-600/85 via-blue-500/50 to-cyan-400/15 opacity-100"
-                : "scale-x-0 bg-blue-500/20 opacity-0 group-hover:scale-x-100 group-hover:opacity-100"
+                : "scale-x-0 bg-blue-500/20 opacity-0 lg:group-hover:scale-x-100 lg:group-hover:opacity-100"
             }
           `}
         />
@@ -69,7 +73,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             ${
               active
                 ? "translate-x-0 opacity-100"
-                : "-translate-x-3 opacity-0 group-hover:translate-x-0 group-hover:opacity-100"
+                : "-translate-x-3 opacity-0 lg:group-hover:translate-x-0 lg:group-hover:opacity-100"
             }
           `}
         />
@@ -84,7 +88,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             ${
               active
                 ? "translate-x-0 text-cyan-200 opacity-100"
-                : "translate-x-2 text-blue-200/30 opacity-0 group-hover:translate-x-0 group-hover:opacity-100"
+                : "translate-x-2 text-blue-200/30 opacity-0 lg:group-hover:translate-x-0 lg:group-hover:opacity-100"
             }
           `}
         >
@@ -103,7 +107,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             ${
               active
                 ? "scale-[1.04] text-white drop-shadow-[0_0_12px_rgba(80,180,255,0.5)] lg:scale-[1.12]"
-                : "scale-100 text-blue-100/65 group-hover:scale-[1.02] group-hover:text-white lg:group-hover:scale-[1.06]"
+                : "scale-100 text-blue-100/65 lg:group-hover:scale-[1.06] lg:group-hover:text-white"
             }
             text-[clamp(1.05rem,5vw,1.4rem)]
             lg:text-[clamp(1.05rem,2.1vw,1.65rem)]
@@ -123,7 +127,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             ${
               active
                 ? "translate-x-0 opacity-100"
-                : "translate-x-3 opacity-0 group-hover:translate-x-0 group-hover:opacity-100"
+                : "translate-x-3 opacity-0 lg:group-hover:translate-x-0 lg:group-hover:opacity-100"
             }
           `}
         >
@@ -142,7 +146,7 @@ export default function MenuItem({ screen, index, active, onClick, onHover }) {
             bg-gradient-to-r from-cyan-300/80 to-transparent
             transition-all duration-300
             lg:left-4
-            ${active ? "w-[75%]" : "w-0 group-hover:w-[55%]"}
+            ${active ? "w-[75%]" : "w-0 lg:group-hover:w-[55%]"}
           `}
         />
       </span>

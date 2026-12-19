@@ -41,7 +41,7 @@ export default function VisitorIdentity() {
   const [disconnecting, setDisconnecting] = useState(false);
   const [error, setError] = useState("");
 
-  // Initialize isolated visitor authentication.
+  // INITIALIZE ISOLATED VISITOR AUTHENTICATION
   useEffect(() => {
     let mounted = true;
 
@@ -77,7 +77,7 @@ export default function VisitorIdentity() {
     };
   }, []);
 
-  // Link Google identity to this browser's visitor ID.
+  // LINK GOOGLE IDENTITY TO THIS BROWSER'S VISITOR ID
   useEffect(() => {
     let active = true;
 
@@ -130,7 +130,7 @@ export default function VisitorIdentity() {
     };
   }, [session]);
 
-  // Google sign-in.
+  // GOOGLE SIGN-IN
   async function handleGoogleSignIn() {
     try {
       setConnecting(true);
@@ -157,7 +157,7 @@ export default function VisitorIdentity() {
     }
   }
 
-  // Disconnect visitor identity.
+  // DISCONNECT VISITOR IDENTITY
   async function handleDisconnect() {
     try {
       setDisconnecting(true);
@@ -200,7 +200,7 @@ export default function VisitorIdentity() {
     }
   }
 
-  // Dismiss prompt.
+  // DISMISS PROMPT
   function dismissPrompt() {
     setIsOpen(false);
 
@@ -211,7 +211,7 @@ export default function VisitorIdentity() {
     }
   }
 
-  // Reopen prompt.
+  // REOPEN PROMPT
   function openPrompt() {
     setIsOpen(true);
 
@@ -224,7 +224,7 @@ export default function VisitorIdentity() {
 
   if (loading) return null;
 
-  // Show only after intro, on the Main Menu.
+  // SHOW ONLY AFTER INTRO, ON THE MAIN MENU
   if (!introCompleted || activeScreen !== "menu") {
     return null;
   }
@@ -238,17 +238,19 @@ export default function VisitorIdentity() {
           onClick={openPrompt}
           aria-label="Open visitor identity settings"
           className="
-            group relative inline-flex items-center gap-2
+            group relative inline-flex min-h-8 max-w-full
+            items-center gap-2
             border border-white/[0.08]
             bg-[#071426]/35
             px-2.5 py-2
-            text-[8px] font-semibold uppercase tracking-[0.16em]
+            text-[8px] font-semibold uppercase tracking-[0.12em]
             text-white/50
             backdrop-blur-md
             transition-all duration-300
             hover:border-cyan-200/20
             hover:bg-[#071426]/55
             hover:text-cyan-100
+            sm:tracking-[0.16em]
           "
         >
           <span
@@ -262,31 +264,32 @@ export default function VisitorIdentity() {
             "
           />
 
-          <span>{identity ? "IDENTITY CONNECTED" : "IDENTIFY VISIT"}</span>
+          <span className="truncate">
+            {identity ? "IDENTITY CONNECTED" : "IDENTIFY VISIT"}
+          </span>
         </button>
       ) : (
-        /* EXPANDED CINEMATIC GLASS PANEL */
+        /* EXPANDED RESPONSIVE IDENTITY PANEL */
         <div
           className="
-            absolute bottom-full left-0 mb-3
-            z-[120]
-            w-[min(320px,calc(100vw-2rem))]
-            group isolate
-            max-h-[min(70dvh,520px)]
+            fixed bottom-24 left-3 z-[180]
+            w-[min(320px,calc(100vw-1.5rem))]
+            max-h-[min(65svh,480px)]
             overflow-y-auto overscroll-contain
             border border-cyan-200/[0.12]
             bg-gradient-to-br
-            from-[#0b1d32]/65
-            via-[#071426]/55
-            to-[#030817]/75
+            from-[#0b1d32]/95
+            via-[#071426]/95
+            to-[#030817]/95
             p-4 sm:p-5
             text-white
-            shadow-[0_12px_50px_rgba(0,0,0,0.25),0_0_35px_rgba(34,211,238,0.045)]
+            shadow-[0_12px_50px_rgba(0,0,0,0.4),0_0_35px_rgba(34,211,238,0.08)]
             backdrop-blur-2xl
             transition-all duration-500
-            hover:border-cyan-200/25
             [scrollbar-width:thin]
             [scrollbar-color:rgba(34,211,238,0.25)_transparent]
+            sm:left-8
+            lg:bottom-24 lg:left-14
           "
         >
           {/* AMBIENT LIGHTING */}
@@ -313,7 +316,7 @@ export default function VisitorIdentity() {
           <div className="relative">
             {/* HEADER */}
             <div className="mb-3 flex items-start justify-between gap-3">
-              <div>
+              <div className="min-w-0">
                 <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-cyan-300/80">
                   ELJAY STUDIO
                 </p>
@@ -330,7 +333,7 @@ export default function VisitorIdentity() {
                 onClick={dismissPrompt}
                 aria-label="Close visitor identity panel"
                 className="
-                  flex h-7 w-7 shrink-0 items-center justify-center
+                  flex h-8 w-8 shrink-0 items-center justify-center
                   border border-white/10 bg-white/[0.025]
                   text-lg text-white/50
                   transition hover:border-cyan-200/30
@@ -346,7 +349,7 @@ export default function VisitorIdentity() {
               <div className="space-y-3">
                 <div
                   className="
-                    flex items-center gap-3
+                    flex min-w-0 items-center gap-3
                     border border-cyan-300/15
                     bg-cyan-300/[0.035]
                     p-3 backdrop-blur-md
@@ -358,7 +361,7 @@ export default function VisitorIdentity() {
                       alt=""
                       referrerPolicy="no-referrer"
                       className="
-                        h-10 w-10 rounded-full
+                        h-10 w-10 shrink-0 rounded-full
                         border border-cyan-200/30
                         object-cover shadow-[0_0_15px_rgba(34,211,238,0.12)]
                       "
@@ -366,7 +369,7 @@ export default function VisitorIdentity() {
                   ) : (
                     <div
                       className="
-                        flex h-10 w-10 items-center justify-center
+                        flex h-10 w-10 shrink-0 items-center justify-center
                         rounded-full border border-cyan-200/20
                         bg-cyan-300/[0.08] text-sm text-cyan-200
                       "
@@ -375,7 +378,7 @@ export default function VisitorIdentity() {
                     </div>
                   )}
 
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="truncate text-xs font-semibold text-white">
                       {identity.display_name}
                     </p>
@@ -396,7 +399,7 @@ export default function VisitorIdentity() {
                   onClick={handleDisconnect}
                   disabled={disconnecting}
                   className="
-                    w-full border border-red-300/20
+                    min-h-11 w-full border border-red-300/20
                     bg-red-400/[0.025] px-4 py-3
                     text-[10px] font-semibold uppercase tracking-[0.18em]
                     text-red-300 transition
@@ -444,7 +447,7 @@ export default function VisitorIdentity() {
                   onClick={handleGoogleSignIn}
                   disabled={connecting}
                   className="
-                    group/google relative flex w-full
+                    group/google relative flex min-h-11 w-full
                     items-center justify-center gap-3
                     overflow-hidden
                     bg-white px-4 py-3
@@ -462,7 +465,7 @@ export default function VisitorIdentity() {
                     <>
                       <svg
                         viewBox="0 0 48 48"
-                        className="h-4 w-4"
+                        className="h-4 w-4 shrink-0"
                         aria-hidden="true"
                       >
                         <path
@@ -494,7 +497,7 @@ export default function VisitorIdentity() {
                   type="button"
                   onClick={dismissPrompt}
                   className="
-                    mt-2 w-full py-2
+                    mt-2 min-h-10 w-full py-2
                     text-[9px] font-medium uppercase tracking-[0.18em]
                     text-white/40 transition
                     hover:text-cyan-100/80
@@ -510,7 +513,7 @@ export default function VisitorIdentity() {
               <p
                 role="alert"
                 className="
-                  mt-3 border border-red-400/20
+                  mt-3 break-words border border-red-400/20
                   bg-red-400/[0.05] p-3
                   text-[10px] leading-5 text-red-300
                 "
