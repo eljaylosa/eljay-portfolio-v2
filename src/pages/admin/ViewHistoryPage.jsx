@@ -1,0 +1,1588 @@
+import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
+import {
+  Activity,
+  CalendarDays,
+  Clock3,
+  Eye,
+  Filter,
+  History,
+  LoaderCircle,
+  Monitor,
+  RefreshCw,
+  RotateCcw,
+  Smartphone,
+  Tablet,
+  Users,
+  UserRound,
+  ChevronLeft,
+  ChevronRight,
+  Layers,
+  X,
+  ArrowUpRight,
+  Copy,
+  Calendar,
+  ExternalLink,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react";
+
+import { supabase } from "../../services/supabase";
+
+const PAGE_SIZE = 20;
+const FETCH_SIZE = 1000;
+
+const SECTIONS = [
+  "profile",
+  "projects",
+  "skills",
+  "experience",
+  "education",
+  "certificates",
+  "contact",
+];
+
+function formatDate(date) {
+  if (!date) return "Unknown";
+
+  return new Date(date).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+function formatDateTime(date) {
+  if (!date) return "Unknown";
+
+  return new Date(date).toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+function formatRelativeDate(date) {
+  if (!date) return "Unknown";
+
+  const timestamp = new Date(date).getTime();
+
+  if (Number.isNaN(timestamp)) return "Unknown";
+
+  const difference = Date.now() - timestamp;
+  const minutes = Math.floor(difference / 60000);
+  const hours = Math.floor(difference / 3600000);
+  const days = Math.floor(difference / 86400000);
+
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes}m ago`;
+  if (hours < 24) return `${hours}h ago`;
+  if (days === 1) return "Yesterday";
+  if (days < 7) return `${days} days ago`;
+
+  return formatDate(date);
+}
+
+function formatSection(section) {
+  if (!section) return "Unknown Section";
+
+  return section
+    .replace(/[_-]/g, " ")
+    .replace(/\b\w/g, (character) => character.toUpperCase());
+}
+
+function formatPath(path) {
+  if (!path || path === "/") return "Homepage";
+
+  return path.split("/").filter(Boolean).map(formatSection).join(" / ");
+}
+
+function truncateId(value, length = 18) {
+  if (!value) return "Unavailable";
+  if (value.length <= length) return value;
+
+  return `${value.slice(0, length)}...`;
+}
+
+function StatCard({ label, value, description, icon: Icon }) {
+  return (
+    <div className="rounded-2xl border border-white/10 bg-[#111113] p-5">
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-zinc-400">{label}</p>
+
+        <div className="rounded-xl border border-white/10 bg-white/[0.04] p-2">
+          <Icon size={18} className="text-zinc-300" />
+        </div>
+      </div>
+
+      <p className="mt-4 text-3xl font-semibold text-white">
+        {value.toLocaleString()}
+      </p>
+
+      <p className="mt-1 text-xs text-zinc-500">{description}</p>
+    </div>
+  );
+}
+
+function DeviceIcon({ device }) {
+  if (device === "mobile") return <Smartphone size={15} />;
+  if (device === "tablet") return <Tablet size={15} />;
+
+  return <Monitor size={15} />;
+}
+
+function EmptyState({ message }) {
+  return (
+    <div className="flex min-h-[220px] flex-col items-center justify-center text-center">
+      <History size={30} className="mb-3 text-zinc-600" />
+
+      <p className="text-sm text-zinc-400">{message}</p>
+
+      <p className="mt-1 text-xs text-zinc-600">
+        Visitor activity will appear here when someone explores your portfolio.
+      </p>
+    </div>
+  );
+}
+
+function FilterSelect({ label, value, onChange, children, disabled = false }) {
+  return (
+    <div className="min-w-0">
+      <label className="mb-2 block text-xs font-medium text-zinc-500">
+        {label}
+      </label>
+
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-xl border border-white/10 bg-[#111113] px-3 py-2.5 text-sm text-zinc-300 outline-none transition focus:border-white/30 disabled:cursor-not-allowed disabled:opacity-40"
+      >
+        {children}
+      </select>
+    </div>
+  );
+}
+
+function DetailStat({ label, value, icon: Icon }) {
+  return (
+    <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+      <div className="flex items-center gap-2 text-zinc-500">
+        <Icon size={14} />
+        <span className="text-xs">{label}</span>
+      </div>
+
+      <p className="mt-2 text-2xl font-semibold text-white">
+        {value.toLocaleString()}
+      </p>
+    </div>
+  );
+}
+
+function EventIcon({ event }) {
+  if (event.event_name === "section_view") {
+    return <Layers size={15} />;
+  }
+
+  return <Eye size={15} />;
+}
+
+
+function VisitorDetailsModal({
+  visitorId,
+  details,
+  loading,
+  error,
+  onClose,
+  onRefresh,
+  refreshing,
+}) {
+  const [copied, setCopied] = useState(false);
+
+  // Lock background scrolling while the profile is open.
+  useEffect(() => {
+    if (!visitorId) return;
+
+    const previousOverflow = document.body.style.overflow;
+    const previousPaddingRight = document.body.style.paddingRight;
+
+    const scrollbarWidth =
+      window.innerWidth - document.documentElement.clientWidth;
+
+    document.body.style.overflow = "hidden";
+
+    if (scrollbarWidth > 0) {
+      document.body.style.paddingRight = `${scrollbarWidth}px`;
+    }
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.body.style.paddingRight = previousPaddingRight;
+    };
+  }, [visitorId]);
+
+  // Allow Escape to close the profile.
+  useEffect(() => {
+    if (!visitorId) return;
+
+    const handleKeyDown = (event) => {
+      if (event.key === "Escape") {
+        onClose();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [visitorId, onClose]);
+
+  if (!visitorId) return null;
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(visitorId);
+      setCopied(true);
+
+      window.setTimeout(() => setCopied(false), 1800);
+    } catch (copyError) {
+      console.error("[Visitor Details] Copy failed:", copyError);
+    }
+  };
+
+  const sessions = details?.sessions || [];
+  const visitor = details?.visitor;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[9999] overflow-y-auto overscroll-y-contain bg-black/80 backdrop-blur-sm"
+      onClick={onClose}
+    >
+      {/* Full-page scroll container */}
+      <div className="min-h-full w-full px-3 py-4 sm:px-6 sm:py-6">
+        <div
+          className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col rounded-2xl border border-white/10 bg-[#101012] shadow-2xl sm:min-h-[calc(100dvh-3rem)]"
+          onClick={(event) => event.stopPropagation()}
+        >
+          {/* Modal Header */}
+          <div className="flex shrink-0 items-start justify-between gap-4 border-b border-white/10 bg-[#101012] px-5 py-5 sm:px-7">
+            <div className="min-w-0">
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <div className="rounded-lg border border-white/10 bg-white/[0.04] p-2">
+                  <UserRound size={17} className="text-zinc-300" />
+                </div>
+
+                <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-zinc-500">
+                  Visitor Profile
+                </span>
+
+                {visitor?.returning && (
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-400">
+                    Returning Visitor
+                  </span>
+                )}
+
+                {visitor && !visitor.returning && (
+                  <span className="rounded-full bg-white/5 px-2 py-1 text-[10px] text-zinc-400">
+                    New Visitor
+                  </span>
+                )}
+              </div>
+
+              <h2 className="break-all font-mono text-sm font-semibold text-white sm:text-base">
+                {visitorId}
+              </h2>
+
+              <p className="mt-1 text-xs text-zinc-500">
+                Anonymous browser identifier
+              </p>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                onClick={handleCopy}
+                title="Copy Visitor ID"
+                className="rounded-lg border border-white/10 p-2.5 text-zinc-400 transition hover:bg-white/5 hover:text-white"
+              >
+                {copied ? (
+                  <span className="text-xs text-emerald-400">Copied</span>
+                ) : (
+                  <Copy size={16} />
+                )}
+              </button>
+
+              <button
+                onClick={onClose}
+                title="Close"
+                className="rounded-lg border border-white/10 p-2.5 text-zinc-400 transition hover:bg-white/5 hover:text-white"
+              >
+                <X size={17} />
+              </button>
+            </div>
+          </div>
+
+          {/* Profile Content - Natural Height, No Nested Scroll */}
+          <div className="flex-1 p-5 sm:p-7">
+            {loading ? (
+              <div className="flex min-h-[350px] items-center justify-center gap-3 text-sm text-zinc-400">
+                <LoaderCircle size={20} className="animate-spin" />
+                Loading complete visitor history...
+              </div>
+            ) : error ? (
+              <div className="rounded-xl border border-red-500/20 bg-red-500/10 p-5">
+                <p className="text-sm text-red-400">{error}</p>
+
+                <button
+                  onClick={onRefresh}
+                  className="mt-3 text-xs text-zinc-300 underline"
+                >
+                  Try again
+                </button>
+              </div>
+            ) : details ? (
+              <div className="space-y-7">
+                {/* Visitor Overview */}
+                <section>
+                  <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-white">
+                        Visitor Overview
+                      </h3>
+
+                      <p className="mt-1 text-xs text-zinc-500">
+                        Statistics across all recorded sessions.
+                      </p>
+                    </div>
+
+                    <button
+                      onClick={onRefresh}
+                      disabled={refreshing}
+                      className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 disabled:opacity-50"
+                    >
+                      <RefreshCw
+                        size={13}
+                        className={refreshing ? "animate-spin" : ""}
+                      />
+                      Refresh
+                    </button>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    <DetailStat
+                      label="Total Activity"
+                      value={visitor.totalEvents}
+                      icon={Activity}
+                    />
+
+                    <DetailStat
+                      label="Page Views"
+                      value={visitor.pageViews}
+                      icon={Eye}
+                    />
+
+                    <DetailStat
+                      label="Sessions"
+                      value={visitor.sessionCount}
+                      icon={Monitor}
+                    />
+
+                    <DetailStat
+                      label="Sections Explored"
+                      value={visitor.sections.length}
+                      icon={Layers}
+                    />
+                  </div>
+                </section>
+
+                {/* First and Last Seen */}
+                <section className="grid gap-3 sm:grid-cols-2">
+                  <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+                    <div className="flex items-center gap-2 text-xs text-zinc-500">
+                      <Calendar size={14} />
+                      First Seen
+                    </div>
+
+                    <p className="mt-2 text-sm font-medium text-white">
+                      {formatDateTime(visitor.firstSeen)}
+                    </p>
+                  </div>
+
+                  <div className="rounded-xl border border-white/10 bg-white/[0.025] p-4">
+                    <div className="flex items-center gap-2 text-xs text-zinc-500">
+                      <Clock3 size={14} />
+                      Last Seen
+                    </div>
+
+                    <p className="mt-2 text-sm font-medium text-white">
+                      {formatDateTime(visitor.lastSeen)}
+                    </p>
+
+                    <p className="mt-1 text-xs text-zinc-500">
+                      {formatRelativeDate(visitor.lastSeen)}
+                    </p>
+                  </div>
+                </section>
+
+                {/* Explored Sections */}
+                <section>
+                  <h3 className="mb-3 text-sm font-semibold text-white">
+                    Explored Sections
+                  </h3>
+
+                  {visitor.sections.length > 0 ? (
+                    <div className="flex flex-wrap gap-2">
+                      {visitor.sections.map((section) => (
+                        <span
+                          key={section}
+                          className="rounded-lg border border-white/10 bg-white/[0.035] px-3 py-2 text-xs text-zinc-300"
+                        >
+                          {formatSection(section)}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-xs text-zinc-500">
+                      No section visits recorded.
+                    </p>
+                  )}
+                </section>
+
+                {/* Browsing Timeline */}
+                <section>
+                  <div className="mb-4">
+                    <h3 className="text-sm font-semibold text-white">
+                      Browsing Timeline
+                    </h3>
+
+                    <p className="mt-1 text-xs text-zinc-500">
+                      All recorded page and section visits, grouped by session.
+                    </p>
+                  </div>
+
+                  {sessions.length === 0 ? (
+                    <EmptyState message="No session activity found." />
+                  ) : (
+                    <div className="space-y-4">
+                      {sessions.map((session, sessionIndex) => (
+                        <div
+                          key={session.sessionId || `session-${sessionIndex}`}
+                          className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.02]"
+                        >
+                          {/* Session Header */}
+                          <div className="flex flex-col justify-between gap-3 border-b border-white/10 bg-white/[0.025] px-4 py-4 sm:flex-row sm:items-center">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-xs font-semibold text-white">
+                                  Session {sessions.length - sessionIndex}
+                                </span>
+
+                                <span className="rounded-md bg-white/5 px-2 py-1 text-[10px] text-zinc-400">
+                                  {session.events.length} activities
+                                </span>
+                              </div>
+
+                              <p className="mt-2 break-all font-mono text-[10px] text-zinc-500">
+                                {session.sessionId || "Session ID unavailable"}
+                              </p>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
+                              <span className="inline-flex items-center gap-1.5">
+                                <DeviceIcon device={session.device} />
+                                <span className="capitalize">
+                                  {session.device || "Unknown"}
+                                </span>
+                              </span>
+
+                              <span>{formatDateTime(session.lastSeen)}</span>
+                            </div>
+                          </div>
+
+                          {/* Session Events */}
+                          <div className="p-4">
+                            <div className="space-y-4">
+                              {session.events.map((event) => {
+                                const isSection =
+                                  event.event_name === "section_view";
+
+                                const title = isSection
+                                  ? formatSection(event.metadata?.section)
+                                  : formatPath(event.page_path);
+
+                                return (
+                                  <div key={event.id} className="flex gap-3">
+                                    <div className="relative flex w-8 shrink-0 justify-center">
+                                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400">
+                                        <EventIcon event={event} />
+                                      </div>
+                                    </div>
+
+                                    <div className="min-w-0 flex-1 border-b border-white/5 pb-4 last:border-0 last:pb-0">
+                                      <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <p className="text-sm font-medium text-zinc-200">
+                                          {title}
+                                        </p>
+
+                                        <span className="text-[10px] text-zinc-500">
+                                          {formatDateTime(event.created_at)}
+                                        </span>
+                                      </div>
+
+                                      <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                                        <span>
+                                          {isSection
+                                            ? "Section Visit"
+                                            : "Page Visit"}
+                                        </span>
+
+                                        <span>·</span>
+
+                                        <span className="break-all">
+                                          {event.page_path || "/"}
+                                        </span>
+                                      </div>
+
+                                      {event.referrer && (
+                                        <p className="mt-2 flex items-center gap-1.5 break-all text-[10px] text-zinc-600">
+                                          <ExternalLink size={11} />
+                                          Referrer: {event.referrer}
+                                        </p>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </section>
+
+                {/* Privacy Notice */}
+                <p className="border-t border-white/10 pt-4 text-[11px] leading-relaxed text-zinc-600">
+                  Visitor information is based on anonymous browser and session
+                  identifiers. One person may have multiple visitor IDs across
+                  different browsers or devices. Activity only includes events
+                  successfully recorded by the portfolio.
+                </p>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Modal Footer */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-t border-white/10 bg-[#101012] px-5 py-4 sm:px-7">
+            <p className="text-[10px] text-zinc-600">
+              ELJAY STUDIO · ANONYMOUS VISITOR DETAILS
+            </p>
+
+            <button
+              onClick={onClose}
+              className="rounded-lg border border-white/10 px-4 py-2 text-xs text-zinc-300 transition hover:bg-white/5"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+
+function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
+  const visitor = stats[group.visitorId] || {};
+  const latestEvent = group.events[0];
+  const isReturning = visitor.returning;
+
+  return (
+    <article className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] transition hover:border-white/20">
+      {/* Visitor Group Header */}
+      <div className="p-4 sm:p-5">
+        <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
+          <div className="flex min-w-0 gap-3">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
+              <UserRound size={19} className="text-zinc-300" />
+            </div>
+
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => onOpenDetails(group.visitorId)}
+                  className="break-all text-left font-mono text-sm font-semibold text-white underline decoration-white/20 underline-offset-4 transition hover:text-zinc-300"
+                  title="Open visitor profile"
+                >
+                  {truncateId(group.visitorId, 32)}
+                </button>
+
+                {isReturning ? (
+                  <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-[10px] font-medium text-emerald-400">
+                    Returning Visitor
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-white/5 px-2 py-1 text-[10px] font-medium text-zinc-400">
+                    {visitor.sessionCount ? "New Visitor" : "Visitor"}
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-1 text-xs text-zinc-500">
+                Last activity: {formatRelativeDate(group.lastSeen)}
+                <span className="mx-2">·</span>
+                {formatDateTime(group.lastSeen)}
+              </p>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 sm:gap-6 xl:min-w-[330px]">
+            <div>
+              <p className="text-[10px] text-zinc-600">Activities</p>
+              <p className="mt-1 text-lg font-semibold text-white">
+                {group.events.length}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[10px] text-zinc-600">Sessions</p>
+              <p className="mt-1 text-lg font-semibold text-white">
+                {visitor.sessionCount ?? "—"}
+              </p>
+            </div>
+
+            <div>
+              <p className="text-[10px] text-zinc-600">Sections</p>
+              <p className="mt-1 text-lg font-semibold text-white">
+                {visitor.sections?.length ?? "—"}
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {/* Visitor Metadata */}
+        <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/5 pt-3 text-[11px] text-zinc-500">
+          <span className="inline-flex items-center gap-1.5">
+            <DeviceIcon device={latestEvent.device_type} />
+            <span className="capitalize">
+              {latestEvent.device_type || "Unknown device"}
+            </span>
+          </span>
+
+          {visitor.pageViews !== undefined && (
+            <span className="inline-flex items-center gap-1.5">
+              <Eye size={12} />
+              {visitor.pageViews} page views
+            </span>
+          )}
+
+          {visitor.firstSeen && (
+            <span className="inline-flex items-center gap-1.5">
+              <CalendarDays size={12} />
+              First seen: {formatDate(visitor.firstSeen)}
+            </span>
+          )}
+        </div>
+
+        {visitor.sections?.length > 0 && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span className="text-[10px] text-zinc-600">Explored:</span>
+
+            {visitor.sections.map((section) => (
+              <span
+                key={section}
+                className="rounded-md border border-white/5 bg-white/[0.03] px-2 py-1 text-[10px] text-zinc-400"
+              >
+                {formatSection(section)}
+              </span>
+            ))}
+          </div>
+        )}
+
+        {/* Expand Controls */}
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-3">
+          <button
+            onClick={onToggle}
+            className="inline-flex items-center gap-2 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 hover:text-white"
+          >
+            {expanded ? (
+              <>
+                <ChevronUp size={14} />
+                Hide Activity
+              </>
+            ) : (
+              <>
+                <ChevronDown size={14} />
+                View {group.events.length} Activities
+              </>
+            )}
+          </button>
+
+          <button
+            onClick={() => onOpenDetails(group.visitorId)}
+            className="inline-flex items-center gap-1.5 text-xs text-zinc-400 transition hover:text-white"
+          >
+            Full Visitor Profile
+            <ArrowUpRight size={14} />
+          </button>
+        </div>
+      </div>
+
+      {/* Expandable Activity List */}
+      {expanded && (
+        <div className="border-t border-white/10 bg-black/20 p-4 sm:p-5">
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <div>
+              <h3 className="text-xs font-semibold text-white">
+                Browsing Activity
+              </h3>
+              <p className="mt-1 text-[10px] text-zinc-500">
+                Activities from this visitor, newest first.
+              </p>
+            </div>
+
+            <span className="rounded-md bg-white/5 px-2 py-1 text-[10px] text-zinc-400">
+              {group.events.length} records
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {group.events.map((event) => {
+              const isSection = event.event_name === "section_view";
+
+              const title = isSection
+                ? formatSection(event.metadata?.section)
+                : formatPath(event.page_path);
+
+              return (
+                <div
+                  key={event.id}
+                  className="flex gap-3 rounded-lg border border-white/5 bg-white/[0.02] p-3"
+                >
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-zinc-400">
+                    <EventIcon event={event} />
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-sm font-medium text-zinc-200">
+                        {title}
+                      </p>
+
+                      <span className="text-[10px] text-zinc-500">
+                        {formatDateTime(event.created_at)}
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
+                      <span>{isSection ? "Section Visit" : "Page Visit"}</span>
+                      <span>·</span>
+                      <span className="break-all">
+                        {event.page_path || "/"}
+                      </span>
+                    </div>
+
+                    <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-zinc-600">
+                      <span className="inline-flex items-center gap-1">
+                        <DeviceIcon device={event.device_type} />
+                        <span className="capitalize">
+                          {event.device_type || "Unknown"}
+                        </span>
+                      </span>
+
+                      <span>Session: {truncateId(event.session_id, 22)}</span>
+                    </div>
+
+                    {event.referrer && (
+                      <p className="mt-2 break-all text-[10px] text-zinc-600">
+                        Referrer: {event.referrer}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+    </article>
+  );
+}
+
+export default function ViewHistoryPage() {
+  const [events, setEvents] = useState([]);
+  const [visitorStats, setVisitorStats] = useState({});
+
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState("");
+
+  const [page, setPage] = useState(0);
+
+  const [eventFilter, setEventFilter] = useState("all");
+  const [sectionFilter, setSectionFilter] = useState("all");
+  const [deviceFilter, setDeviceFilter] = useState("all");
+  const [search, setSearch] = useState("");
+
+  const [expandedVisitors, setExpandedVisitors] = useState({});
+
+  // Visitor Details Modal
+  const [selectedVisitorId, setSelectedVisitorId] = useState(null);
+  const [visitorDetails, setVisitorDetails] = useState(null);
+  const [detailsLoading, setDetailsLoading] = useState(false);
+  const [detailsRefreshing, setDetailsRefreshing] = useState(false);
+  const [detailsError, setDetailsError] = useState("");
+  const [detailsRefreshKey, setDetailsRefreshKey] = useState(0);
+
+  const filteredEvents = useMemo(() => {
+    return events;
+  }, [events]);
+
+  // Group every activity belonging to the same visitor.
+  const visitorGroups = useMemo(() => {
+    const groups = new Map();
+
+    filteredEvents.forEach((event) => {
+      const visitorId = event.visitor_id;
+
+      if (!visitorId) return;
+
+      if (!groups.has(visitorId)) {
+        groups.set(visitorId, {
+          visitorId,
+          events: [],
+          lastSeen: event.created_at,
+        });
+      }
+
+      const group = groups.get(visitorId);
+
+      group.events.push(event);
+
+      if (
+        new Date(event.created_at).getTime() >
+        new Date(group.lastSeen).getTime()
+      ) {
+        group.lastSeen = event.created_at;
+      }
+    });
+
+    return [...groups.values()]
+      .map((group) => ({
+        ...group,
+        events: group.events.sort(
+          (a, b) =>
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+        ),
+      }))
+      .sort(
+        (a, b) =>
+          new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+      );
+  }, [filteredEvents]);
+
+  // Search across visitor IDs and all activities belonging to each visitor.
+  const searchedGroups = useMemo(() => {
+    const normalizedSearch = search.trim().toLowerCase();
+
+    if (!normalizedSearch) return visitorGroups;
+
+    return visitorGroups.filter((group) => {
+      if (group.visitorId.toLowerCase().includes(normalizedSearch)) {
+        return true;
+      }
+
+      return group.events.some((event) => {
+        return (
+          event.session_id?.toLowerCase().includes(normalizedSearch) ||
+          event.page_path?.toLowerCase().includes(normalizedSearch) ||
+          event.metadata?.section?.toLowerCase().includes(normalizedSearch)
+        );
+      });
+    });
+  }, [visitorGroups, search]);
+
+  const totalVisitors = searchedGroups.length;
+  const totalPages = Math.max(1, Math.ceil(totalVisitors / PAGE_SIZE));
+
+  const currentGroups = useMemo(() => {
+    const start = page * PAGE_SIZE;
+    return searchedGroups.slice(start, start + PAGE_SIZE);
+  }, [searchedGroups, page]);
+
+  // Load statistics across all matching recorded activity for visible visitors.
+  useEffect(() => {
+    let active = true;
+
+    async function loadCurrentVisitorStats() {
+      const visitorIds = currentGroups.map((group) => group.visitorId);
+
+      if (visitorIds.length === 0) {
+        setVisitorStats({});
+        return;
+      }
+
+      try {
+        const records = [];
+
+        for (let offset = 0; offset < visitorIds.length; offset += 100) {
+          const batch = visitorIds.slice(offset, offset + 100);
+          let rangeStart = 0;
+
+          while (true) {
+            const { data, error: queryError } = await supabase
+              .from("portfolio_events")
+              .select(
+                "visitor_id, session_id, event_name, metadata, created_at"
+              )
+              .in("visitor_id", batch)
+              .in("event_name", ["page_view", "section_view"])
+              .order("created_at", { ascending: true })
+              .range(rangeStart, rangeStart + FETCH_SIZE - 1);
+
+            if (queryError) throw queryError;
+
+            records.push(...(data || []));
+
+            if (!data || data.length < FETCH_SIZE) break;
+
+            rangeStart += FETCH_SIZE;
+          }
+        }
+
+        if (!active) return;
+
+        const grouped = {};
+
+        visitorIds.forEach((visitorId) => {
+          grouped[visitorId] = {
+            sessions: new Set(),
+            sections: new Set(),
+            pageViews: 0,
+            firstSeen: null,
+            lastSeen: null,
+          };
+        });
+
+        records.forEach((record) => {
+          const visitor = grouped[record.visitor_id];
+
+          if (!visitor) return;
+
+          if (record.session_id) {
+            visitor.sessions.add(record.session_id);
+          }
+
+          if (record.event_name === "page_view") {
+            visitor.pageViews += 1;
+          }
+
+          if (record.event_name === "section_view") {
+            const section = record.metadata?.section;
+
+            if (section) visitor.sections.add(section);
+          }
+
+          if (record.created_at) {
+            if (
+              !visitor.firstSeen ||
+              new Date(record.created_at) < new Date(visitor.firstSeen)
+            ) {
+              visitor.firstSeen = record.created_at;
+            }
+
+            if (
+              !visitor.lastSeen ||
+              new Date(record.created_at) > new Date(visitor.lastSeen)
+            ) {
+              visitor.lastSeen = record.created_at;
+            }
+          }
+        });
+
+        const result = {};
+
+        Object.entries(grouped).forEach(([visitorId, visitor]) => {
+          result[visitorId] = {
+            sessionCount: visitor.sessions.size,
+            pageViews: visitor.pageViews,
+            sections: [...visitor.sections].sort(),
+            firstSeen: visitor.firstSeen,
+            lastSeen: visitor.lastSeen,
+            returning: visitor.sessions.size >= 2,
+          };
+        });
+
+        setVisitorStats(result);
+      } catch (statsError) {
+        console.error("[Visitor Statistics]", statsError);
+      }
+    }
+
+    loadCurrentVisitorStats();
+
+    return () => {
+      active = false;
+    };
+  }, [currentGroups]);
+
+  // Load filtered activity records.
+  useEffect(() => {
+    let active = true;
+
+    async function loadHistory() {
+      setLoading(true);
+      setError("");
+
+      try {
+        let query = supabase
+          .from("portfolio_events")
+          .select(
+            "id, event_name, page_path, visitor_id, session_id, referrer, device_type, metadata, created_at"
+          )
+          .in("event_name", ["page_view", "section_view"])
+          .order("created_at", { ascending: false });
+
+        if (eventFilter !== "all") {
+          query = query.eq("event_name", eventFilter);
+        }
+
+        if (sectionFilter !== "all") {
+          query = query
+            .eq("event_name", "section_view")
+            .eq("metadata->>section", sectionFilter);
+        }
+
+        if (deviceFilter !== "all") {
+          query = query.eq("device_type", deviceFilter);
+        }
+
+        const allRecords = [];
+        let offset = 0;
+
+        while (true) {
+          const { data, error: queryError } = await query.range(
+            offset,
+            offset + FETCH_SIZE - 1
+          );
+
+          if (queryError) throw queryError;
+
+          allRecords.push(...(data || []));
+
+          if (!data || data.length < FETCH_SIZE) break;
+
+          offset += FETCH_SIZE;
+        }
+
+        if (!active) return;
+
+        setEvents(allRecords);
+        setExpandedVisitors({});
+      } catch (fetchError) {
+        console.error("[View History]", fetchError);
+
+        if (!active) return;
+
+        setError(
+          fetchError.message ||
+            "Unable to load visitor history. Please check your database permissions."
+        );
+
+        setEvents([]);
+        setVisitorStats({});
+      } finally {
+        if (active) {
+          setLoading(false);
+          setRefreshing(false);
+        }
+      }
+    }
+
+    loadHistory();
+
+    return () => {
+      active = false;
+    };
+  }, [eventFilter, sectionFilter, deviceFilter, refreshing]);
+
+  // Keep pagination within bounds when filters or search change.
+  useEffect(() => {
+    if (page > totalPages - 1) {
+      setPage(Math.max(0, totalPages - 1));
+    }
+  }, [page, totalPages]);
+
+  // Load complete visitor details.
+  useEffect(() => {
+    if (!selectedVisitorId) return;
+
+    let active = true;
+
+    async function loadDetails() {
+      setDetailsLoading(true);
+      setDetailsError("");
+      setVisitorDetails(null);
+
+      try {
+        const records = [];
+        let offset = 0;
+
+        while (true) {
+          const { data, error: queryError } = await supabase
+            .from("portfolio_events")
+            .select(
+              "id, event_name, page_path, visitor_id, session_id, referrer, device_type, metadata, created_at"
+            )
+            .eq("visitor_id", selectedVisitorId)
+            .in("event_name", ["page_view", "section_view"])
+            .order("created_at", { ascending: false })
+            .range(offset, offset + FETCH_SIZE - 1);
+
+          if (queryError) throw queryError;
+
+          records.push(...(data || []));
+
+          if (!data || data.length < FETCH_SIZE) break;
+
+          offset += FETCH_SIZE;
+        }
+
+        if (!active) return;
+
+        const sessionsMap = new Map();
+        const sections = new Set();
+
+        let pageViews = 0;
+        let firstSeen = null;
+        let lastSeen = null;
+
+        records.forEach((event) => {
+          const timestamp = new Date(event.created_at).getTime();
+
+          if (!firstSeen || timestamp < new Date(firstSeen).getTime()) {
+            firstSeen = event.created_at;
+          }
+
+          if (!lastSeen || timestamp > new Date(lastSeen).getTime()) {
+            lastSeen = event.created_at;
+          }
+
+          if (event.event_name === "page_view") {
+            pageViews += 1;
+          }
+
+          if (event.event_name === "section_view") {
+            const section = event.metadata?.section;
+
+            if (section) sections.add(section);
+          }
+
+          const sessionKey = event.session_id || "unknown-session";
+
+          if (!sessionsMap.has(sessionKey)) {
+            sessionsMap.set(sessionKey, {
+              sessionId: event.session_id,
+              events: [],
+              device: event.device_type,
+              firstSeen: event.created_at,
+              lastSeen: event.created_at,
+            });
+          }
+
+          const session = sessionsMap.get(sessionKey);
+
+          session.events.push(event);
+
+          if (
+            new Date(event.created_at).getTime() >
+            new Date(session.lastSeen).getTime()
+          ) {
+            session.lastSeen = event.created_at;
+          }
+
+          if (
+            new Date(event.created_at).getTime() <
+            new Date(session.firstSeen).getTime()
+          ) {
+            session.firstSeen = event.created_at;
+          }
+
+          if (!session.device && event.device_type) {
+            session.device = event.device_type;
+          }
+        });
+
+        const sessionList = [...sessionsMap.values()]
+          .map((session) => ({
+            ...session,
+            events: session.events.sort(
+              (a, b) =>
+                new Date(b.created_at).getTime() -
+                new Date(a.created_at).getTime()
+            ),
+          }))
+          .sort(
+            (a, b) =>
+              new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime()
+          );
+
+        const validSessionCount = sessionList.filter(
+          (session) => session.sessionId
+        ).length;
+
+        const visitor = {
+          totalEvents: records.length,
+          pageViews,
+          sessionCount: validSessionCount,
+          sections: [...sections].sort(),
+          firstSeen,
+          lastSeen,
+          returning: validSessionCount >= 2,
+        };
+
+        setVisitorDetails({
+          visitor,
+          sessions: sessionList,
+        });
+      } catch (fetchError) {
+        console.error("[Visitor Details]", fetchError);
+
+        if (active) {
+          setDetailsError(
+            fetchError.message || "Unable to load visitor details."
+          );
+        }
+      } finally {
+        if (active) {
+          setDetailsLoading(false);
+          setDetailsRefreshing(false);
+        }
+      }
+    }
+
+    loadDetails();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedVisitorId, detailsRefreshKey]);
+
+  function handleRefresh() {
+    if (loading) return;
+    setRefreshing(true);
+  }
+
+  function handleFilterChange(setter) {
+    return (value) => {
+      setter(value);
+      setPage(0);
+      setExpandedVisitors({});
+    };
+  }
+
+  function openVisitorDetails(visitorId) {
+    if (!visitorId) return;
+
+    setSelectedVisitorId(visitorId);
+    setVisitorDetails(null);
+    setDetailsError("");
+    setDetailsRefreshing(false);
+  }
+
+  function refreshVisitorDetails() {
+    setDetailsRefreshing(true);
+    setDetailsRefreshKey((current) => current + 1);
+  }
+
+  function closeVisitorDetails() {
+    setSelectedVisitorId(null);
+    setVisitorDetails(null);
+    setDetailsError("");
+    setDetailsRefreshing(false);
+  }
+
+  function toggleVisitor(visitorId) {
+    setExpandedVisitors((current) => ({
+      ...current,
+      [visitorId]: !current[visitorId],
+    }));
+  }
+
+  const pageStats = useMemo(() => {
+    let returningVisitors = 0;
+
+    currentGroups.forEach((group) => {
+      if (visitorStats[group.visitorId]?.returning) {
+        returningVisitors += 1;
+      }
+    });
+
+    return {
+      uniqueVisitors: currentGroups.length,
+      returningVisitors,
+    };
+  }, [currentGroups, visitorStats]);
+
+  return (
+    <div className="space-y-7 text-white">
+      {/* Header */}
+      <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+        <div>
+          <p className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-zinc-500">
+            Workspace / Insights
+          </p>
+
+          <h1 className="text-2xl font-semibold tracking-tight">
+            View History
+          </h1>
+
+          <p className="mt-1 text-sm text-zinc-400">
+            Explore anonymous visitor activity across your portfolio.
+          </p>
+        </div>
+
+        <button
+          onClick={handleRefresh}
+          disabled={loading || refreshing}
+          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+          Refresh History
+        </button>
+      </div>
+
+      {error && (
+        <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+          {error}
+        </div>
+      )}
+
+      {/* Summary */}
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <StatCard
+          label="Total Visitors"
+          value={totalVisitors}
+          icon={Users}
+          description="Unique anonymous visitor IDs matching filters"
+        />
+
+        <StatCard
+          label="Visitors on This Page"
+          value={pageStats.uniqueVisitors}
+          icon={UserRound}
+          description="Unique visitors on the current page"
+        />
+
+        <StatCard
+          label="Returning Visitors"
+          value={pageStats.returningVisitors}
+          icon={RotateCcw}
+          description="Seen in at least two distinct sessions"
+        />
+      </div>
+
+      {/* Filters */}
+      <section className="rounded-2xl border border-white/10 bg-[#111113] p-5">
+        <div className="mb-5 flex items-center gap-2">
+          <Filter size={17} className="text-zinc-400" />
+          <h2 className="text-sm font-semibold text-white">Filter Activity</h2>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <FilterSelect
+            label="Event Type"
+            value={eventFilter}
+            onChange={(value) => {
+              setEventFilter(value);
+
+              if (value === "page_view") {
+                setSectionFilter("all");
+              }
+
+              setPage(0);
+              setExpandedVisitors({});
+            }}
+          >
+            <option value="all">All Activity</option>
+            <option value="page_view">Page Visits</option>
+            <option value="section_view">Section Visits</option>
+          </FilterSelect>
+
+          <FilterSelect
+            label="Portfolio Section"
+            value={sectionFilter}
+            disabled={eventFilter === "page_view"}
+            onChange={handleFilterChange(setSectionFilter)}
+          >
+            <option value="all">All Sections</option>
+
+            {SECTIONS.map((section) => (
+              <option key={section} value={section}>
+                {formatSection(section)}
+              </option>
+            ))}
+          </FilterSelect>
+
+          <FilterSelect
+            label="Device"
+            value={deviceFilter}
+            onChange={handleFilterChange(setDeviceFilter)}
+          >
+            <option value="all">All Devices</option>
+            <option value="desktop">Desktop</option>
+            <option value="mobile">Mobile</option>
+            <option value="tablet">Tablet</option>
+          </FilterSelect>
+
+          <div className="min-w-0">
+            <label className="mb-2 block text-xs font-medium text-zinc-500">
+              Search Visitors
+            </label>
+
+            <input
+              type="text"
+              value={search}
+              onChange={(event) => {
+                setSearch(event.target.value);
+                setPage(0);
+                setExpandedVisitors({});
+              }}
+              placeholder="Visitor ID, session ID, page..."
+              className="w-full rounded-xl border border-white/10 bg-[#111113] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-white/30"
+            />
+          </div>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/5 pt-4">
+          <p className="text-xs text-zinc-500">
+            Heartbeats are excluded. Activities are grouped by anonymous visitor
+            ID.
+          </p>
+
+          <button
+            onClick={() => {
+              setEventFilter("all");
+              setSectionFilter("all");
+              setDeviceFilter("all");
+              setSearch("");
+              setPage(0);
+              setExpandedVisitors({});
+            }}
+            className="text-xs text-zinc-400 transition hover:text-white"
+          >
+            Reset Filters
+          </button>
+        </div>
+      </section>
+
+      {/* Grouped Visitor History */}
+      <section className="overflow-hidden rounded-2xl border border-white/10 bg-[#111113]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 px-5 py-4">
+          <div>
+            <h2 className="font-semibold text-white">Visitor History</h2>
+
+            <p className="mt-1 text-xs text-zinc-500">
+              Each anonymous visitor has one expandable activity group.
+            </p>
+          </div>
+
+          <span className="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs text-zinc-400">
+            {totalVisitors.toLocaleString()} visitors
+          </span>
+        </div>
+
+        <div className="p-5">
+          {loading ? (
+            <div className="flex min-h-[250px] items-center justify-center gap-3 text-sm text-zinc-400">
+              <LoaderCircle size={20} className="animate-spin" />
+              Loading grouped visitor history...
+            </div>
+          ) : currentGroups.length === 0 ? (
+            <EmptyState
+              message={
+                search
+                  ? "No visitors match your search."
+                  : "No visitor activity found."
+              }
+            />
+          ) : (
+            <div className="space-y-3">
+              {currentGroups.map((group) => (
+                <VisitorGroupCard
+                  key={group.visitorId}
+                  group={group}
+                  stats={visitorStats}
+                  expanded={Boolean(expandedVisitors[group.visitorId])}
+                  onToggle={() => toggleVisitor(group.visitorId)}
+                  onOpenDetails={openVisitorDetails}
+                />
+              ))}
+            </div>
+          )}
+
+          {/* Pagination by unique visitors */}
+          {!loading && totalVisitors > 0 && (
+            <div className="mt-6 flex flex-col justify-between gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
+              <p className="text-xs text-zinc-500">
+                Showing {page * PAGE_SIZE + 1}–
+                {Math.min((page + 1) * PAGE_SIZE, totalVisitors)} of{" "}
+                {totalVisitors.toLocaleString()} visitors
+              </p>
+
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    setPage((current) => Math.max(0, current - 1));
+                    setExpandedVisitors({});
+                  }}
+                  disabled={page === 0}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  <ChevronLeft size={14} />
+                  Previous
+                </button>
+
+                <span className="px-2 text-xs tabular-nums text-zinc-400">
+                  {page + 1} / {totalPages}
+                </span>
+
+                <button
+                  onClick={() => {
+                    setPage((current) => Math.min(totalPages - 1, current + 1));
+                    setExpandedVisitors({});
+                  }}
+                  disabled={page >= totalPages - 1}
+                  className="inline-flex items-center gap-1 rounded-lg border border-white/10 px-3 py-2 text-xs text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-30"
+                >
+                  Next
+                  <ChevronRight size={14} />
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* Footer */}
+      <div className="flex flex-col justify-between gap-2 border-t border-white/10 pt-5 text-xs text-zinc-500 sm:flex-row">
+        <p>ELJAY STUDIO · View History</p>
+        <p>Anonymous visitor activity retrieved from Supabase.</p>
+      </div>
+
+      {/* Visitor Details Modal */}
+      <VisitorDetailsModal
+        visitorId={selectedVisitorId}
+        details={visitorDetails}
+        loading={detailsLoading}
+        error={detailsError}
+        onClose={closeVisitorDetails}
+        onRefresh={refreshVisitorDetails}
+        refreshing={detailsRefreshing}
+      />
+    </div>
+  );
+}

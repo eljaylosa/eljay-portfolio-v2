@@ -7,9 +7,9 @@ import {
   BarChart3,
   BriefcaseBusiness,
   ChevronDown,
-  FileText,
-  FolderKanban,
   GraduationCap,
+  History,
+  FolderKanban,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   UserRound,
   X,
-  Zap,
   Image,
   Code2,
   Music2,
@@ -31,6 +30,7 @@ const navigation = [
     items: [
       { name: "Overview", path: "/admin", icon: LayoutDashboard, end: true },
       { name: "Analytics", path: "/admin/analytics", icon: BarChart3 },
+      { name: "View History", path: "/admin/view-history", icon: History },
     ],
   },
   {
@@ -181,6 +181,7 @@ export default function AdminLayout() {
                     >
                       <Icon size={16} />
                       <span>{item.name}</span>
+
                       {item.name === "Messages" && (
                         <span className="ml-auto h-1.5 w-1.5 rounded-full bg-emerald-400" />
                       )}
