@@ -25,6 +25,7 @@ import {
   ExternalLink,
   ChevronDown,
   ChevronUp,
+  Trash2,
 } from "lucide-react";
 
 import { supabase } from "../../services/supabase";
@@ -41,6 +42,7 @@ const SECTIONS = [
   "certificates",
   "contact",
 ];
+
 
 function formatDate(date) {
   if (!date) return "Unknown";
@@ -189,9 +191,126 @@ function EventIcon({ event }) {
   return <Eye size={15} />;
 }
 
+/* =========================================================
+   CLEAR HISTORY CONFIRMATION MODAL
+========================================================= */
+
+function ClearHistoryModal({ open, onClose, onConfirm, clearing, error }) {
+  if (!open) return null;
+
+  return createPortal(
+    <div
+      className="fixed inset-0 z-[10000] flex items-center justify-center overflow-y-auto bg-black/80 p-4 backdrop-blur-sm"
+      onClick={clearing ? undefined : onClose}
+    >
+      <div
+        className="w-full max-w-md rounded-2xl border border-red-500/20 bg-[#111113] p-6 shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl border border-red-500/20 bg-red-500/10">
+            <Trash2 size={21} className="text-red-400" />
+          </div>
+
+          <button
+            onClick={onClose}
+            disabled={clearing}
+            className="rounded-lg border border-white/10 p-2 text-zinc-500 transition hover:bg-white/5 hover:text-white disabled:opacity-40"
+            aria-label="Close confirmation"
+          >
+            <X size={17} />
+          </button>
+        </div>
+
+        <h2 className="mt-5 text-lg font-semibold text-white">
+          Clear Visitor History?
+        </h2>
+
+        <p className="mt-2 text-sm leading-relaxed text-zinc-400">
+          This will permanently delete all recorded visitor activity from your
+          portfolio. This action cannot be undone.
+        </p>
+
+        <div className="mt-5 space-y-3 rounded-xl border border-white/10 bg-white/[0.025] p-4">
+          <div className="flex items-start gap-3">
+            <Trash2 size={15} className="mt-0.5 shrink-0 text-red-400" />
+
+            <div>
+              <p className="text-xs font-medium text-zinc-200">
+                Activity records will be deleted
+              </p>
+
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                Page views, section visits, session activity, and recorded
+                visitor events.
+              </p>
+            </div>
+          </div>
+
+          <div className="h-px bg-white/5" />
+
+          <div className="flex items-start gap-3">
+            <Users size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+
+            <div>
+              <p className="text-xs font-medium text-zinc-200">
+                Google visitor identities will be preserved
+              </p>
+
+              <p className="mt-1 text-[11px] leading-relaxed text-zinc-500">
+                Connected display names, profile pictures, and identity records
+                will remain saved.
+              </p>
+            </div>
+          </div>
+        </div>
+
+        {error && (
+          <div className="mt-4 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-xs leading-relaxed text-red-400">
+            {error}
+          </div>
+        )}
+
+        <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <button
+            onClick={onClose}
+            disabled={clearing}
+            className="rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={onConfirm}
+            disabled={clearing}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-medium text-red-400 transition hover:bg-red-500/20 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {clearing ? (
+              <>
+                <LoaderCircle size={15} className="animate-spin" />
+                Clearing History...
+              </>
+            ) : (
+              <>
+                <Trash2 size={15} />
+                Clear All History
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body
+  );
+}
+
+/* =========================================================
+   VISITOR DETAILS MODAL
+========================================================= */
 
 function VisitorDetailsModal({
   visitorId,
+  identity,
   details,
   loading,
   error,
@@ -261,7 +380,6 @@ function VisitorDetailsModal({
       className="fixed inset-0 z-[9999] overflow-y-auto overscroll-y-contain bg-black/80 backdrop-blur-sm"
       onClick={onClose}
     >
-      {/* Full-page scroll container */}
       <div className="min-h-full w-full px-3 py-4 sm:px-6 sm:py-6">
         <div
           className="mx-auto flex min-h-[calc(100dvh-2rem)] w-full max-w-5xl flex-col rounded-2xl border border-white/10 bg-[#101012] shadow-2xl sm:min-h-[calc(100dvh-3rem)]"
@@ -299,6 +417,37 @@ function VisitorDetailsModal({
               <p className="mt-1 text-xs text-zinc-500">
                 Anonymous browser identifier
               </p>
+
+              {identity ? (
+                <div className="mt-4 flex items-center gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] p-3">
+                  {identity.avatar_url ? (
+                    <img
+                      src={identity.avatar_url}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="h-11 w-11 rounded-full border border-emerald-400/20 object-cover"
+                    />
+                  ) : (
+                    <div className="flex h-11 w-11 items-center justify-center rounded-full border border-emerald-400/20 bg-emerald-400/10 text-sm font-semibold text-emerald-300">
+                      {(identity.display_name || "V").charAt(0).toUpperCase()}
+                    </div>
+                  )}
+
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-white">
+                      {identity.display_name || "Identified visitor"}
+                    </p>
+
+                    <p className="mt-1 text-[10px] font-medium uppercase tracking-wider text-emerald-400">
+                      Google identity connected
+                    </p>
+                  </div>
+                </div>
+              ) : (
+                <p className="mt-3 inline-flex rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2 text-[10px] text-zinc-500">
+                  Anonymous visitor · No Google identity connected
+                </p>
+              )}
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
@@ -324,7 +473,7 @@ function VisitorDetailsModal({
             </div>
           </div>
 
-          {/* Profile Content - Natural Height, No Nested Scroll */}
+          {/* Profile Content */}
           <div className="flex-1 p-5 sm:p-7">
             {loading ? (
               <div className="flex min-h-[350px] items-center justify-center gap-3 text-sm text-zinc-400">
@@ -471,7 +620,6 @@ function VisitorDetailsModal({
                           key={session.sessionId || `session-${sessionIndex}`}
                           className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.02]"
                         >
-                          {/* Session Header */}
                           <div className="flex flex-col justify-between gap-3 border-b border-white/10 bg-white/[0.025] px-4 py-4 sm:flex-row sm:items-center">
                             <div className="min-w-0">
                               <div className="flex flex-wrap items-center gap-2">
@@ -492,6 +640,7 @@ function VisitorDetailsModal({
                             <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-500">
                               <span className="inline-flex items-center gap-1.5">
                                 <DeviceIcon device={session.device} />
+
                                 <span className="capitalize">
                                   {session.device || "Unknown"}
                                 </span>
@@ -501,7 +650,6 @@ function VisitorDetailsModal({
                             </div>
                           </div>
 
-                          {/* Session Events */}
                           <div className="p-4">
                             <div className="space-y-4">
                               {session.events.map((event) => {
@@ -565,10 +713,12 @@ function VisitorDetailsModal({
 
                 {/* Privacy Notice */}
                 <p className="border-t border-white/10 pt-4 text-[11px] leading-relaxed text-zinc-600">
-                  Visitor information is based on anonymous browser and session
-                  identifiers. One person may have multiple visitor IDs across
-                  different browsers or devices. Activity only includes events
-                  successfully recorded by the portfolio.
+                  Visitor activity is grouped by browser visitor ID. A Google
+                  display name and profile picture appear only when the visitor
+                  voluntarily connected their identity. One person may still
+                  have multiple visitor IDs across different browsers or
+                  devices. Activity only includes events successfully recorded
+                  by the portfolio.
                 </p>
               </div>
             ) : null}
@@ -594,23 +744,57 @@ function VisitorDetailsModal({
   );
 }
 
+/* =========================================================
+   VISITOR GROUP CARD
+========================================================= */
 
-function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
+function VisitorGroupCard({
+  group,
+  stats,
+  identity,
+  expanded,
+  onToggle,
+  onOpenDetails,
+}) {
   const visitor = stats[group.visitorId] || {};
   const latestEvent = group.events[0];
   const isReturning = visitor.returning;
 
   return (
     <article className="overflow-hidden rounded-xl border border-white/10 bg-white/[0.02] transition hover:border-white/20">
-      {/* Visitor Group Header */}
       <div className="p-4 sm:p-5">
         <div className="flex flex-col justify-between gap-4 xl:flex-row xl:items-center">
           <div className="flex min-w-0 gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/10 bg-white/[0.04]">
-              <UserRound size={19} className="text-zinc-300" />
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-white/10 bg-white/[0.04]">
+              {identity?.avatar_url ? (
+                <img
+                  src={identity.avatar_url}
+                  alt=""
+                  referrerPolicy="no-referrer"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <UserRound size={19} className="text-zinc-300" />
+              )}
             </div>
 
             <div className="min-w-0 flex-1">
+              {identity && (
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <span className="text-sm font-semibold text-white">
+                    {identity.display_name || "Identified visitor"}
+                  </span>
+
+                  <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-emerald-400">
+                    Google connected
+                  </span>
+                </div>
+              )}
+
+              {!identity && (
+                <p className="mb-1 text-xs text-zinc-500">Anonymous visitor</p>
+              )}
+
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   onClick={() => onOpenDetails(group.visitorId)}
@@ -667,6 +851,7 @@ function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-white/5 pt-3 text-[11px] text-zinc-500">
           <span className="inline-flex items-center gap-1.5">
             <DeviceIcon device={latestEvent.device_type} />
+
             <span className="capitalize">
               {latestEvent.device_type || "Unknown device"}
             </span>
@@ -739,6 +924,7 @@ function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
               <h3 className="text-xs font-semibold text-white">
                 Browsing Activity
               </h3>
+
               <p className="mt-1 text-[10px] text-zinc-500">
                 Activities from this visitor, newest first.
               </p>
@@ -779,7 +965,9 @@ function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
 
                     <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-zinc-500">
                       <span>{isSection ? "Section Visit" : "Page Visit"}</span>
+
                       <span>·</span>
+
                       <span className="break-all">
                         {event.page_path || "/"}
                       </span>
@@ -788,6 +976,7 @@ function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
                     <div className="mt-2 flex flex-wrap items-center gap-3 text-[10px] text-zinc-600">
                       <span className="inline-flex items-center gap-1">
                         <DeviceIcon device={event.device_type} />
+
                         <span className="capitalize">
                           {event.device_type || "Unknown"}
                         </span>
@@ -812,9 +1001,14 @@ function VisitorGroupCard({ group, stats, expanded, onToggle, onOpenDetails }) {
   );
 }
 
+/* =========================================================
+   MAIN VIEW HISTORY PAGE
+========================================================= */
+
 export default function ViewHistoryPage() {
   const [events, setEvents] = useState([]);
   const [visitorStats, setVisitorStats] = useState({});
+  const [visitorIdentities, setVisitorIdentities] = useState({});
 
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -836,6 +1030,12 @@ export default function ViewHistoryPage() {
   const [detailsRefreshing, setDetailsRefreshing] = useState(false);
   const [detailsError, setDetailsError] = useState("");
   const [detailsRefreshKey, setDetailsRefreshKey] = useState(0);
+
+  // Clear History
+  const [showClearConfirmation, setShowClearConfirmation] = useState(false);
+  const [clearingHistory, setClearingHistory] = useState(false);
+  const [clearHistoryError, setClearHistoryError] = useState("");
+  const [clearHistorySuccess, setClearHistorySuccess] = useState("");
 
   const filteredEvents = useMemo(() => {
     return events;
@@ -891,7 +1091,13 @@ export default function ViewHistoryPage() {
     if (!normalizedSearch) return visitorGroups;
 
     return visitorGroups.filter((group) => {
+      const identity = visitorIdentities[group.visitorId];
+
       if (group.visitorId.toLowerCase().includes(normalizedSearch)) {
+        return true;
+      }
+
+      if (identity?.display_name?.toLowerCase().includes(normalizedSearch)) {
         return true;
       }
 
@@ -903,7 +1109,7 @@ export default function ViewHistoryPage() {
         );
       });
     });
-  }, [visitorGroups, search]);
+  }, [visitorGroups, visitorIdentities, search]);
 
   const totalVisitors = searchedGroups.length;
   const totalPages = Math.max(1, Math.ceil(totalVisitors / PAGE_SIZE));
@@ -912,6 +1118,57 @@ export default function ViewHistoryPage() {
     const start = page * PAGE_SIZE;
     return searchedGroups.slice(start, start + PAGE_SIZE);
   }, [searchedGroups, page]);
+
+  // Load voluntarily connected Google identities.
+  useEffect(() => {
+    let active = true;
+
+    async function loadVisitorIdentities() {
+      try {
+        const identities = [];
+        let offset = 0;
+
+        while (true) {
+          const { data, error: identityError } = await supabase
+            .from("visitor_identities")
+            .select("visitor_id, display_name, avatar_url, updated_at")
+            .order("updated_at", { ascending: false })
+            .range(offset, offset + FETCH_SIZE - 1);
+
+          if (identityError) throw identityError;
+
+          identities.push(...(data || []));
+
+          if (!data || data.length < FETCH_SIZE) break;
+
+          offset += FETCH_SIZE;
+        }
+
+        if (!active) return;
+
+        const identityMap = {};
+
+        // Newest identity record wins if multiple accounts linked a browser ID.
+        identities.forEach((identity) => {
+          if (!identityMap[identity.visitor_id]) {
+            identityMap[identity.visitor_id] = identity;
+          }
+        });
+
+        setVisitorIdentities(identityMap);
+      } catch (identityError) {
+        console.error("[Visitor Identities]", identityError);
+
+        if (active) setVisitorIdentities({});
+      }
+    }
+
+    loadVisitorIdentities();
+
+    return () => {
+      active = false;
+    };
+  }, [events]);
 
   // Load statistics across all matching recorded activity for visible visitors.
   useEffect(() => {
@@ -1272,7 +1529,9 @@ export default function ViewHistoryPage() {
   }, [selectedVisitorId, detailsRefreshKey]);
 
   function handleRefresh() {
-    if (loading) return;
+    if (loading || clearingHistory) return;
+
+    setClearHistorySuccess("");
     setRefreshing(true);
   }
 
@@ -1312,6 +1571,61 @@ export default function ViewHistoryPage() {
     }));
   }
 
+  // Clear all visitor activity while preserving visitor identities.
+  async function handleClearHistory() {
+    if (clearingHistory) return;
+
+    setClearingHistory(true);
+    setClearHistoryError("");
+    setClearHistorySuccess("");
+
+    try {
+      const { error: deleteError } = await supabase
+        .from("portfolio_events")
+        .delete()
+        .not("id", "is", null);
+
+      if (deleteError) throw deleteError;
+
+      // Clear the current activity data.
+      setEvents([]);
+      setVisitorStats({});
+      setExpandedVisitors({});
+      setPage(0);
+
+      // Close any currently open visitor profile.
+      setSelectedVisitorId(null);
+      setVisitorDetails(null);
+      setDetailsError("");
+      setDetailsLoading(false);
+      setDetailsRefreshing(false);
+
+      // Reset filters and search so the refreshed history is predictable.
+      setEventFilter("all");
+      setSectionFilter("all");
+      setDeviceFilter("all");
+      setSearch("");
+
+      setShowClearConfirmation(false);
+
+      setClearHistorySuccess(
+        "Visitor activity history has been cleared. Google visitor identities were preserved."
+      );
+
+      // Trigger a fresh history query.
+      setRefreshing(true);
+    } catch (clearError) {
+      console.error("[Clear Visitor History]", clearError);
+
+      setClearHistoryError(
+        clearError.message ||
+          "Unable to clear visitor history. Check your database permissions."
+      );
+    } finally {
+      setClearingHistory(false);
+    }
+  }
+
   const pageStats = useMemo(() => {
     let returningVisitors = 0;
 
@@ -1341,23 +1655,52 @@ export default function ViewHistoryPage() {
           </h1>
 
           <p className="mt-1 text-sm text-zinc-400">
-            Explore anonymous visitor activity across your portfolio.
+            Explore identified and anonymous visitor activity across your
+            portfolio.
           </p>
         </div>
 
-        <button
-          onClick={handleRefresh}
-          disabled={loading || refreshing}
-          className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
-        >
-          <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
-          Refresh History
-        </button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => {
+              setClearHistoryError("");
+              setClearHistorySuccess("");
+              setShowClearConfirmation(true);
+            }}
+            disabled={loading || refreshing || clearingHistory}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/20 bg-red-500/[0.06] px-4 py-2.5 text-sm text-red-400 transition hover:border-red-500/40 hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            <Trash2 size={16} />
+            Clear History
+          </button>
+
+          <button
+            onClick={handleRefresh}
+            disabled={loading || refreshing || clearingHistory}
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-sm text-zinc-300 transition hover:bg-white/5 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <RefreshCw size={16} className={refreshing ? "animate-spin" : ""} />
+            Refresh History
+          </button>
+        </div>
       </div>
 
       {error && (
         <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
           {error}
+        </div>
+      )}
+
+      {clearHistorySuccess && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/20 bg-emerald-500/[0.06] px-4 py-3">
+          <p className="text-sm text-emerald-400">{clearHistorySuccess}</p>
+
+          <button
+            onClick={() => setClearHistorySuccess("")}
+            className="text-xs text-emerald-400/70 transition hover:text-emerald-300"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -1451,7 +1794,7 @@ export default function ViewHistoryPage() {
                 setPage(0);
                 setExpandedVisitors({});
               }}
-              placeholder="Visitor ID, session ID, page..."
+              placeholder="Name, visitor ID, session ID, page..."
               className="w-full rounded-xl border border-white/10 bg-[#111113] px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-zinc-600 focus:border-white/30"
             />
           </div>
@@ -1516,6 +1859,7 @@ export default function ViewHistoryPage() {
                   key={group.visitorId}
                   group={group}
                   stats={visitorStats}
+                  identity={visitorIdentities[group.visitorId] || null}
                   expanded={Boolean(expandedVisitors[group.visitorId])}
                   onToggle={() => toggleVisitor(group.visitorId)}
                   onOpenDetails={openVisitorDetails}
@@ -1524,7 +1868,7 @@ export default function ViewHistoryPage() {
             </div>
           )}
 
-          {/* Pagination by unique visitors */}
+          {/* Pagination */}
           {!loading && totalVisitors > 0 && (
             <div className="mt-6 flex flex-col justify-between gap-3 border-t border-white/10 pt-5 sm:flex-row sm:items-center">
               <p className="text-xs text-zinc-500">
@@ -1573,9 +1917,24 @@ export default function ViewHistoryPage() {
         <p>Anonymous visitor activity retrieved from Supabase.</p>
       </div>
 
+      {/* Clear History Confirmation */}
+      <ClearHistoryModal
+        open={showClearConfirmation}
+        onClose={() => {
+          if (clearingHistory) return;
+
+          setShowClearConfirmation(false);
+          setClearHistoryError("");
+        }}
+        onConfirm={handleClearHistory}
+        clearing={clearingHistory}
+        error={clearHistoryError}
+      />
+
       {/* Visitor Details Modal */}
       <VisitorDetailsModal
         visitorId={selectedVisitorId}
+        identity={visitorIdentities[selectedVisitorId] || null}
         details={visitorDetails}
         loading={detailsLoading}
         error={detailsError}

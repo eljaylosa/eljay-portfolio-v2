@@ -58,6 +58,15 @@ function getSessionId() {
   });
 }
 
+// Public getters for the optional visitor identification feature.
+export function getCurrentVisitorId() {
+  return getVisitorId();
+}
+
+export function getCurrentSessionId() {
+  return getSessionId();
+}
+
 function getDeviceType() {
   const userAgent = navigator.userAgent || "";
 
@@ -152,7 +161,6 @@ export function startSessionHeartbeat() {
 
   return () => {
     window.clearInterval(interval);
-
     document.removeEventListener("visibilitychange", handleVisibilityChange);
   };
 }

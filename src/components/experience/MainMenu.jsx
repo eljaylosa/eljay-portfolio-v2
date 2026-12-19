@@ -4,6 +4,7 @@ import { playSfx } from "../../services/experienceAudio";
 import MenuItem from "./MenuItem";
 import AudioControls from "./AudioControls";
 import MusicPlayer from "./MusicPlayer";
+import VisitorIdentity from "./VisitorIdentity";
 
 const MENU_VIDEO = "/videos/menu-background.mp4";
 
@@ -87,16 +88,12 @@ export default function MainMenu() {
           <source src={MENU_VIDEO} type="video/mp4" />
         </video>
 
-        {/* Softer dark overlay */}
         <div className="absolute inset-0 bg-[#030817]/35" />
 
-        {/* Blue and cyan atmosphere */}
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_75%_45%,rgba(0,105,255,0.24),transparent_55%),radial-gradient(ellipse_at_10%_90%,rgba(0,190,255,0.12),transparent_45%)]" />
 
-        {/* Reduced left-side darkening for text readability */}
         <div className="absolute inset-0 bg-gradient-to-r from-[#030817]/65 via-[#030817]/25 to-[#030817]/10" />
 
-        {/* Softer top and bottom shading */}
         <div className="absolute inset-0 bg-gradient-to-t from-[#030817]/75 via-transparent to-[#030817]/25" />
       </div>
 
@@ -277,7 +274,7 @@ export default function MainMenu() {
             />
 
             <div className="[perspective:1100px] [perspective-origin:50%_50%]">
-              <div className="[transform-style:preserve-3d] flex flex-col gap-1">
+              <div className="flex flex-col gap-1 [transform-style:preserve-3d]">
                 {screens.map((screen, index) => (
                   <MenuItem
                     key={screen.id}
@@ -307,9 +304,23 @@ export default function MainMenu() {
       </section>
 
       {/* FOOTER */}
-      <footer className="relative z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-blue-200/15 pt-4 font-mono text-[7px] tracking-[0.1em] text-blue-100/45 sm:gap-4 sm:pt-5 sm:text-[9px] sm:tracking-[0.13em]">
-        <span>© 2026 ELJAY STUDIO</span>
+      <footer
+        className="
+          relative z-[100] flex shrink-0 flex-wrap
+          items-center justify-between gap-x-4 gap-y-3
+          border-t border-blue-200/15 pt-4
+          font-mono text-[7px] tracking-[0.1em] text-blue-100/45
+          sm:gap-4 sm:pt-5 sm:text-[9px] sm:tracking-[0.13em]
+        "
+      >
+        {/* LEFT: COPYRIGHT + VISITOR IDENTITY */}
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
+          <span className="whitespace-nowrap">© 2026 ELJAY STUDIO</span>
 
+          <VisitorIdentity />
+        </div>
+
+        {/* CENTER: NAVIGATION HINTS */}
         <div className="hidden items-center gap-2 sm:flex">
           <kbd className="border border-blue-200/20 bg-blue-950/30 px-2 py-1 text-blue-100">
             ↑
@@ -318,12 +329,14 @@ export default function MainMenu() {
             ↓
           </kbd>
           <span className="mr-2">NAVIGATE</span>
+
           <kbd className="border border-blue-200/20 bg-blue-950/30 px-2 py-1 text-blue-100">
             ENTER
           </kbd>
           <span>SELECT</span>
         </div>
 
+        {/* RIGHT: SIGNATURE */}
         <span className="ml-auto text-right">
           MADE WITH LOVE OF THIS LOVERBOY
         </span>

@@ -6,6 +6,7 @@ import usePortfolioData from "../../hooks/usePortfolioData";
 import CinematicIntro from "../../components/experience/CinematicIntro";
 import MainMenu from "../../components/experience/MainMenu";
 import ExperienceBackground from "../../components/experience/ExperienceBackground";
+import VisitorIdentity from "../../components/experience/VisitorIdentity";
 
 import ProfileScreen from "./screens/ProfileScreen";
 import ProjectsScreen from "./screens/ProjectsScreen";
